@@ -1,0 +1,15 @@
+# 本地历史备份目录（不进入公开仓库）
+/backup_*/
+
+# 构建产物（通过 GitHub Releases 分发）
+/Backframe.exe
+/Backframe.html
+/dist/
+*.zip
+
+# 日志与临时文件
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
+node_modules/

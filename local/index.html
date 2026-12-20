@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Backframe · 本地版</title>
+<meta name="description" content="Backframe：选一台设备，把照片或视频放进它的屏幕，合成与导出全部在本机完成。">
+<meta property="og:title" content="Backframe">
+<meta property="og:description" content="放进照片或视频，选择相机或手机，生成上半部是设备屏幕、下半部按比例裁切原图的屏摄边框。纯本地处理，支持导出 JPEG / PNG、GIF 动图与 MP4 视频。">
+<meta property="og:type" content="website">
+<meta property="og:image" content="preview.jpg">
+<link rel="icon" href="__FAVICON_URL__">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="assets/fonts/fonts-inline.css">
+<link rel="stylesheet" href="local.css">
+<link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="theme-light.css">
+<script>document.documentElement.classList.add("js");</script>
+<script>
+(function () {
+  try {
+    var t = localStorage.getItem("bf_theme") || "auto";
+    if (t !== "dark" && t !== "light" && t !== "auto") t = "auto";
+    var light = false;
+    try { light = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches); } catch (_) {}
+    var r = t === "auto" ? (light ? "light" : "dark") : t;
+    var root = document.documentElement;
+    root.setAttribute("data-theme", r);
+    root.setAttribute("data-theme-mode", t);
+    root.style.colorScheme = r;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", r === "light" ? "#f4efe6" : "#0b0a09");
+  } catch (_) {
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+})();
+</script>
+<script>window.BACKFRAME_BUILD = "20261220-backframe";</script>
+<script>
+(function () {
+  window.__BACKFRAME_LAST_ERROR = "";
+  window.addEventListener("error", function (e) {
+    try { window.__BACKFRAME_LAST_ERROR = String(e.message || e.error || "script error") + (e.filename ? " @ " + e.filename : ""); } catch (_) {}
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) {
+    try { window.__BACKFRAME_LAST_ERROR = String(e.reason || "unhandled rejection"); } catch (_) {}
+  }, true);
+  window.addEventListener("load", function () {
+    setTimeout(function () {
+      if (window.__BACKFRAME_BOOTED) {
+        try { sessionStorage.removeItem("bf_boot_reload"); } catch (_) {}
+        return;
+      }
+      var tried = false;
+      try { tried = sessionStorage.getItem("bf_boot_reload") === "1"; } catch (_) {}
+      if (!tried) {
+        try { sessionStorage.setItem("bf_boot_reload", "1"); } catch (_) {}
+        try {
+          var u = new URL(location.href);
+          u.searchParams.set("_bf_refresh", String(Date.now()));
+          location.replace(u.toString());
+          return;
+        } catch (_) {}
+      }
+      var box = document.createElement("div");
+      box.id = "bf-boot-fallback";
+      box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0b0a09;color:#f0e6d2;display:flex;align-items:center;justify-content:center;padding:24px;font:15px/1.7 system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center";
+      var msg = "页面脚本没有正常启动，已自动刷新过一次。请关闭后重新打开程序；如果仍无法使用，请把这段提示截图反馈。";
+      box.innerHTML = '<div style="max-width:520px"><h2 style="font-size:20px;margin:0 0 10px">Backframe 加载异常</h2><p style="margin:0 0 16px;color:#b8b0a4">' + msg + '</p><button id="bf-boot-reload" type="button" style="height:40px;padding:0 22px;border:0;border-radius:8px;background:#dfa55f;color:#1b140d;font-weight:700;cursor:pointer">重新加载</button><p style="margin:16px 0 0;font-size:12px;color:#8b8378;word-break:break-all">' + (window.__BACKFRAME_LAST_ERROR ? "错误信息：" + String(window.__BACKFRAME_LAST_ERROR).replace(/[<>&]/g, function (c) { return { "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]; }) : "如果仍无法使用，请把这段提示截图反馈。") + '</p></div>';
+      document.body.appendChild(box);
+      document.getElementById("bf-boot-reload").addEventListener("click", function () { location.reload(); });
+    }, 4500);
+  });
+})();
+</script>
+<script>window.BACKFRAME_PRO = true;</script>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="scroll-progress" aria-hidden="true"><span></span></div>
+<noscript>
+  <div class="noscript">本工具需要启用 JavaScript 才能合成与导出图片。</div>
+</noscript>
+
+<header class="topbar">
+
+  <div class="tagline" aria-hidden="true">
+    <span class="brand-lock">
+      <svg class="brand-mark" viewBox="0 0 120 150">
+        <rect x="18" y="6" width="84" height="138" rx="4" fill="#f2efe8"/>
+        <g fill="#0b0a09">
+          <rect x="27" y="14" width="8" height="9" rx="1"/><rect x="38.6" y="14" width="8" height="9" rx="1"/><rect x="50.2" y="14" width="8" height="9" rx="1"/>
+          <rect x="61.8" y="14" width="8" height="9" rx="1"/><rect x="73.4" y="14" width="8" height="9" rx="1"/><rect x="85" y="14" width="8" height="9" rx="1"/>
+          <rect x="27" y="127" width="8" height="9" rx="1"/><rect x="38.6" y="127" width="8" height="9" rx="1"/><rect x="50.2" y="127" width="8" height="9" rx="1"/>
+          <rect x="61.8" y="127" width="8" height="9" rx="1"/><rect x="73.4" y="127" width="8" height="9" rx="1"/><rect x="85" y="127" width="8" height="9" rx="1"/>
+        </g>
+        <rect x="32" y="32" width="56" height="86" rx="2" fill="#dfa55f"/>
+      </svg>
+    </span>
+    <span>Backframe</span>
+    <i></i>
+    <span class="tagline-meta">167 台设备，本地处理</span>
+  </div>
+
+  <div class="topbar-actions">
+    <button class="library-btn" id="libraryBtn" type="button" aria-label="设备库">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+      <span>设备库</span>
+      <b>167</b>
+    </button>
+    <span class="local-pill"><i></i>本地处理</span>
+    <div class="theme-switch" id="themeSwitch" role="group" aria-label="界面主题">
+      <button type="button" class="theme-btn" data-theme-set="dark" data-theme-label="深色" aria-label="深色主题" aria-pressed="false" title="深色主题">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg>
+      </button>
+      <button type="button" class="theme-btn" data-theme-set="light" data-theme-label="浅色" aria-label="浅色主题" aria-pressed="false" title="浅色主题">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.6 12h2.2M19.2 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg>
+      </button>
+      <button type="button" class="theme-btn" data-theme-set="auto" data-theme-label="跟随设备" aria-label="跟随设备，界面随系统深浅色自动切换" aria-pressed="true" title="跟随设备">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+    <button class="icon-btn" id="resetBtn" type="button" title="重置全部参数" aria-label="重置全部参数">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10.5A7.5 7.5 0 1 1 5 15"/><path d="M4.5 5.5v5h5"/></svg>
+    </button>
+  </div>
+</header>
+
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-bokeh" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="hero-inner">
+    <h1 id="heroTitle">
+      <span class="line"><span>Backframe</span></span>
+    </h1>
+    <p class="hero-sub">选一台相机或手机，把照片或视频放进它的屏幕，所有合成与导出都在本地完成。</p>
+    <div class="hero-actions">
+      <a class="hero-primary" id="heroUpload" href="#studio">放进照片 / 视频</a>
+      <button class="hero-secondary" id="heroLibrary" type="button">浏览设备库</button>
+    </div>
+    <div class="hero-meta">
+      <span>167 台设备</span>
+      <span>本地处理</span>
+      <span>图片 / 视频 都可以</span>
+    </div>
+  </div>
+  <span class="hero-credit" title="抖音 @日日葵花🌻 · tuijitui1982">Photo · @日日葵花🌻</span>
+  <div class="hero-scroll" aria-hidden="true">
+    <span class="hs-mouse"><i></i></span>
+    <span class="hs-label">向下滑动</span>
+  </div>
+</section>
+
+<div class="workspace" id="studio">
+  <aside class="panel" aria-label="创作参数">
+    <nav class="panel-nav" id="panelNav" aria-label="编辑分区快捷跳转">
+      <button type="button" class="panel-nav-item is-active" data-panel-target="sec-source">照片</button>
+      <button type="button" class="panel-nav-item" data-panel-target="sec-device">设备</button>
+      <button type="button" class="panel-nav-item" data-panel-target="verticalPanel" hidden>竖屏</button>
+      <button type="button" class="panel-nav-item" data-panel-target="sec-scene">画面</button>
+      <button type="button" class="panel-nav-item" data-panel-target="sec-text">文字</button>
+      <button type="button" class="panel-nav-item" data-panel-target="sec-brand">标识</button>
+      <button type="button" class="panel-nav-item" data-panel-target="sec-export">导出</button>
+    </nav>
+    <section class="panel-section" id="sec-source" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">01</span>
+        <h2>照片 / 视频</h2>
+        <span class="section-hint">SOURCE</span>
+      </div>
+      <p class="section-desc">放入照片或视频；选好画幅、裁切范围，或截取片段。</p>
+
+      <label class="dropzone" id="dropzone" for="fileInput" role="button" tabindex="0">
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/*,video/mp4,video/quicktime,video/webm" hidden>
+        <span class="dz-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+        </span>
+        <span class="dz-title">拖入照片或视频，或点击选择</span>
+        <span class="dz-sub">图片、Live 静态图、动图、视频都可以（JPG · PNG · WebP · AVIF · GIF · MP4 · MOV · WebM）</span>
+      </label>
+
+      <div class="file-chip" id="fileChip" hidden>
+        <span class="file-thumb"><img id="fileThumb" alt=""></span>
+        <span class="file-meta">
+          <strong id="fileName">photo.jpg</strong>
+          <small id="fileInfo">0 × 0</small>
+        </span>
+        <span class="file-tag" id="fileTag" hidden>示例</span>
+        <button class="text-btn" id="replaceBtn" type="button">替换</button>
+      </div>
+      <p class="field-error" id="fieldError" role="alert" hidden></p>
+
+      <div class="framing-controls" id="framingControls" hidden>
+        <div class="subhead"><span>画幅与裁切</span></div>
+        <div class="field">
+          <label class="field-label" for="ratioSelect">画面比例</label>
+          <div class="select-wrap">
+            <select id="ratioSelect">
+              <option value="auto">原图比例</option>
+              <option value="1:1">1:1 方形</option>
+              <option value="4:5">4:5 社交</option>
+              <option value="3:4">3:4 竖幅</option>
+              <option value="2:3">2:3 经典竖幅</option>
+              <option value="16:9">16:9 宽幅</option>
+              <option value="9:16">9:16 手机全屏</option>
+              <option value="custom">自定义比例</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </div>
+          <div class="field-row" id="customRatioRow" hidden style="margin-top:8px">
+            <label class="field"><span class="field-label">宽</span><input class="ratio-custom-input" id="ratioCustomW" type="number" inputmode="numeric" min="1" max="20" step="1" value="4"></label>
+            <label class="field"><span class="field-label">高</span><input class="ratio-custom-input" id="ratioCustomH" type="number" inputmode="numeric" min="1" max="20" step="1" value="5"></label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="cropPos">裁切位置</label>
+          <div class="select-wrap">
+            <select id="cropPos">
+              <option value="center">居中</option>
+              <option value="top">靠上</option>
+              <option value="bottom">靠下</option>
+              <option value="left">靠左</option>
+              <option value="right">靠右</option>
+              <option value="top-left">左上</option>
+              <option value="top-right">右上</option>
+              <option value="bottom-left">左下</option>
+              <option value="bottom-right">右下</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </div>
+        </div>
+
+        <div class="control">
+          <div class="control-head">
+            <label for="cropZoom">裁切缩放</label>
+            <output id="cropZoomOut" for="cropZoom">100%</output>
+          </div>
+          <input id="cropZoom" type="range" min="100" max="180" step="1" value="100">
+        </div>
+
+        <p class="crop-hint" id="cropHint">竖屏照片会自动切到 3:4；也可以改回原图比例。</p>
+      </div>
+
+      <div class="video-controls" id="videoControls" hidden>
+        <div class="control-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <label>视频片段</label>
+          <output id="videoTime" style="font-variant-numeric:tabular-nums;color:var(--muted);font-size:11px">0.0s / 0.0s</output>
+        </div>
+        <div class="row" style="display:flex;gap:7px;margin:8px 0">
+          <button class="mini-btn" id="videoPlayBtn" type="button">播放</button>
+          <button class="mini-btn" id="videoPauseBtn" type="button">暂停</button>
+        </div>
+        <div class="control">
+          <div class="control-head"><label for="videoStart">开始</label><output id="videoStartOut" for="videoStart">0.0s</output></div>
+          <input id="videoStart" type="range" min="0" max="10" step="0.1" value="0">
+        </div>
+        <div class="control">
+          <div class="control-head"><label for="videoEnd">结束</label><output id="videoEndOut" for="videoEnd">10.0s</output></div>
+          <input id="videoEnd" type="range" min="0" max="10" step="0.1" value="10">
+        </div>
+        <p class="text-hint">可拖到任意位置选取片段，默认整段、不限时长；视频会按当前画幅、模板、设备和文字设置合成。</p>
+        <p class="text-hint" style="color:var(--accent)">为保持预览流畅，预览画面会降低清晰度；导出仍使用原视频画质。</p>
+      </div>
+    </section>
+
+    <section class="panel-section" id="sec-device" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">02</span>
+        <h2>设备</h2>
+        <span class="section-hint">DEVICE</span>
+      </div>
+      <p class="section-desc">选一台相机或手机来取景；也可以随机一台，或按 EXIF 自动匹配。</p>
+
+      <div class="device-card" id="deviceCard" role="button" tabindex="0" aria-label="更换设备">
+        <span class="device-card-thumb"><canvas id="deviceCardCanvas" width="320" height="220"></canvas></span>
+        <span class="device-card-meta">
+          <strong id="deviceName">Ricoh GR IV</strong>
+          <small id="deviceType">相机 · 屏幕面</small>
+        </span>
+        <span class="device-card-action">更换
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </span>
+      </div>
+
+      <div class="device-actions">
+        <button class="mini-btn left" id="randomDeviceBtn" type="button">随机一台</button>
+        <span id="deviceCountLabel">128 相机 / 39 手机</span>
+      </div>
+
+      <label class="switch-row">
+        <span>
+          <strong>按 EXIF 自动选机型</strong>
+          <small>放入带 EXIF 的照片时，按拍摄机型自动切换设备</small>
+        </span>
+        <input id="autoDeviceToggle" type="checkbox" checked>
+        <i class="switch" aria-hidden="true"></i>
+      </label>
+    </section>
+
+    <section class="panel-section" id="verticalPanel" data-panel-section hidden>
+      <div class="section-head">
+        <span class="step-no">03</span>
+        <h2>竖屏排版</h2>
+        <span class="section-hint">VERTICAL</span>
+      </div>
+      <p class="section-desc">竖图专用：调整竖屏排版里的相机位置、大小和背景色。</p>
+      <label class="field-label">相机位置</label>
+      <div class="segmented" id="verticalSideSeg" role="group" aria-label="竖屏分栏时相机位置">
+        <button type="button" class="seg is-active" data-vertical-side="left">相机在左</button>
+        <button type="button" class="seg" data-vertical-side="right">相机在右</button>
+      </div>
+      <div class="control" style="margin-top:12px">
+        <div class="control-head"><label for="verticalScale">相机大小</label><output id="verticalScaleOut" for="verticalScale">100%</output></div>
+        <input id="verticalScale" type="range" min="40" max="130" step="1" value="100">
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="verticalX">相机左右位置</label><output id="verticalXOut" for="verticalX">0</output></div>
+        <input id="verticalX" type="range" min="-40" max="40" step="1" value="0">
+      </div>
+      <div class="control">
+        <div class="control-head"><label for="verticalY">相机上下位置</label><output id="verticalYOut" for="verticalY">0</output></div>
+        <input id="verticalY" type="range" min="-30" max="30" step="1" value="0">
+      </div>
+      <label class="field-label" for="verticalColor" style="margin-top:6px">竖屏背景</label>
+      <div class="vertical-color-row">
+        <input id="verticalColor" type="color" value="#41574b" aria-label="竖屏背景色">
+        <span class="vertical-color-hex" id="verticalColorHex">#41574B</span>
+        <button class="vertical-eyedrop" id="verticalEyedrop" type="button" title="从照片吸取颜色">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 3-2 2M17 5l2 2M4 20l6.5-2 9-9a2.1 2.1 0 0 0-3-3l-9 9L4 20Z"/><path d="m9 15 2 2"/></svg>
+          <span>吸管取色</span>
+        </button>
+      </div>
+      <p class="vertical-color-hint" id="verticalColorHint">点吸管后，再点上方预览里的照片即可取色。</p>
+    </section>
+
+    <section class="panel-section" id="sec-scene" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">03</span>
+        <h2>画面</h2>
+        <button class="mini-btn" id="autoBtn" type="button" title="恢复背景、排版、设备位置与屏幕默认设置">恢复画面默认</button>
+      </div>
+      <p class="section-desc">选背景与排版模板，再微调设备大小、位置和画面质感。</p>
+
+      <div class="subhead"><span>背景与排版</span><small>先定整体风格</small></div>
+      <div class="template-block">
+        <div class="template-head">
+          <span>相机背景</span>
+          <small id="templateNote">虚化照片</small>
+        </div>
+        <div class="template-grid" id="templateGrid" role="group" aria-label="相机背景">
+          <button type="button" class="template-option is-active" data-template="blur" aria-pressed="true">
+            <span class="template-thumb tpl-blur" aria-hidden="true"></span>
+            <span>虚化</span>
+          </button>
+          <button type="button" class="template-option" data-template="ivory" aria-pressed="false">
+            <span class="template-thumb tpl-ivory" aria-hidden="true"></span>
+            <span>米白</span>
+          </button>
+          <button type="button" class="template-option" data-template="sand" aria-pressed="false">
+            <span class="template-thumb tpl-sand" aria-hidden="true"></span>
+            <span>沙色</span>
+          </button>
+          <button type="button" class="template-option" data-template="clay" aria-pressed="false">
+            <span class="template-thumb tpl-clay" aria-hidden="true"></span>
+            <span>陶土</span>
+          </button>
+          <button type="button" class="template-option" data-template="sage" aria-pressed="false">
+            <span class="template-thumb tpl-sage" aria-hidden="true"></span>
+            <span>鼠尾草</span>
+          </button>
+          <button type="button" class="template-option" data-template="stone" aria-pressed="false">
+            <span class="template-thumb tpl-stone" aria-hidden="true"></span>
+            <span>暖灰</span>
+          </button>
+          <button type="button" class="template-option" data-template="slate" aria-pressed="false">
+            <span class="template-thumb tpl-slate" aria-hidden="true"></span>
+            <span>雾蓝</span>
+          </button>
+        </div>
+        <div class="template-custom-row">
+          <span>自定义背景</span>
+          <input id="customBgColor" type="color" value="#41574b" aria-label="自定义背景颜色">
+          <span class="template-custom-hex" id="customBgHex">#41574B</span>
+          <button type="button" class="template-eyedrop" id="bgEyedrop">吸管</button>
+        </div>
+      </div>
+
+      <div class="template-block layout-block">
+        <div class="template-head">
+          <span>排版模板</span>
+          <small id="layoutNote">竖屏 · 3 种</small>
+        </div>
+        <div class="layout-grid" id="layoutGrid" role="group" aria-label="排版模板"></div>
+      </div>
+
+      <div class="template-block cardrows-block" id="cardRowsRow" hidden>
+        <div class="template-head">
+          <span>机型文案</span>
+          <small>左机右文 / 左右拼的文字行</small>
+        </div>
+        <div class="cardrows-grid" id="cardRows" role="group" aria-label="机型文案行">
+          <label><input type="checkbox" data-card-row="brand" checked><span>品牌</span></label>
+          <label><input type="checkbox" data-card-row="model" checked><span>型号</span></label>
+          <label><input type="checkbox" data-card-row="lens" checked><span>镜头</span></label>
+          <label><input type="checkbox" data-card-row="spec" checked><span>参数</span></label>
+          <label><input type="checkbox" data-card-row="date" checked><span>日期</span></label>
+        </div>
+      </div>
+
+      <div class="subhead bg-blur-only"><span>背景细节</span></div>
+
+      <div class="control bg-blur-only">
+        <div class="control-head">
+          <label for="blur">背景虚化</label>
+          <output id="blurOut" for="blur">55</output>
+        </div>
+        <input id="blur" data-setting="blur" type="range" min="0" max="100" step="1" value="55">
+      </div>
+
+      <div class="control bg-blur-only">
+        <div class="control-head">
+          <label for="bgBright">背景明暗</label>
+          <output id="bgBrightOut" for="bgBright">−18</output>
+        </div>
+        <input id="bgBright" data-setting="bgBright" type="range" min="50" max="120" step="1" value="82">
+      </div>
+
+      <div class="control bg-blur-only">
+        <div class="control-head">
+          <label for="bgZoom">背景缩放</label>
+          <output id="bgZoomOut" for="bgZoom">135%</output>
+        </div>
+        <input id="bgZoom" data-setting="bgZoom" type="range" min="100" max="180" step="1" value="135">
+      </div>
+
+      <div class="subhead"><span>氛围与质感</span></div>
+
+      <div class="control">
+        <div class="control-head">
+          <label for="vignette">暗角强度</label>
+          <output id="vignetteOut" for="vignette">0</output>
+        </div>
+        <input id="vignette" data-setting="vignette" type="range" min="0" max="140" step="1" value="0">
+      </div>
+
+      <div class="control">
+        <div class="control-head">
+          <label for="grain">颗粒强度</label>
+          <output id="grainOut" for="grain">0</output>
+        </div>
+        <input id="grain" data-setting="grain" type="range" min="0" max="100" step="1" value="0">
+      </div>
+
+      <div class="subhead"><span>设备与屏幕</span></div>
+
+      <div class="control">
+        <div class="control-head">
+          <label for="deviceSize">设备大小</label>
+          <output id="deviceSizeOut" for="deviceSize">100%</output>
+        </div>
+        <input id="deviceSize" data-setting="deviceSize" type="range" min="75" max="130" step="1" value="100">
+      </div>
+
+      <div class="control">
+        <div class="control-head">
+          <label for="camY">设备上下位置</label>
+          <output id="camYOut" for="camY">24.7%</output>
+        </div>
+        <input id="camY" data-setting="camY" type="range" min="20" max="30" step="0.1" value="24.7">
+      </div>
+
+      <div class="control">
+        <div class="control-head">
+          <label for="camX">设备左右位置</label>
+          <output id="camXOut" for="camX">0%</output>
+        </div>
+        <input id="camX" data-setting="camX" type="range" min="-30" max="30" step="1" value="0">
+      </div>
+
+      <div class="control control-segmented">
+        <div class="control-head">
+          <span class="control-label">画面在屏幕里</span>
+        </div>
+        <div class="segmented" role="group" aria-label="屏幕画面模式">
+          <button type="button" class="seg" data-screen-mode="contain">完整适配</button>
+          <button type="button" class="seg" data-screen-mode="cover">铺满裁切</button>
+        </div>
+        <p class="text-hint control-hint">完整适配：照片整张显示、不裁边；铺满裁切：填满屏幕，边缘可能被裁掉。</p>
+      </div>
+
+      <label class="switch-row">
+        <span>
+          <strong>玻璃反光</strong>
+          <small>屏幕高光与边缘阴影</small>
+        </span>
+        <input id="glassToggle" type="checkbox" checked>
+        <i class="switch" aria-hidden="true"></i>
+      </label>
+    </section>
+
+    <section class="panel-section" id="sec-text" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">04</span>
+        <h2>文字 / EXIF / 水印</h2>
+        <span class="section-hint">TEXT</span>
+      </div>
+      <p class="section-desc">叠加文字、拍摄信息和画框水印；都能直接在预览里拖动位置。</p>
+
+      <div class="subhead"><span>画面文字</span><small>可添加多段</small></div>
+      <label class="switch-row">
+        <span>
+          <strong>显示文字</strong>
+          <small>在成片上叠加自定义文字</small>
+        </span>
+        <input id="textToggle" type="checkbox">
+        <i class="switch" aria-hidden="true"></i>
+      </label>
+
+      <div class="text-config" id="textConfig" hidden>
+        <div class="text-layer-list" id="textLayerList"></div>
+        <button class="mini-btn text-add" id="addTextBtn" type="button">＋ 添加一段文字</button>
+        <label class="field-label text-input-label" for="textInput">文字内容</label>
+        <textarea class="text-input" id="textInput" rows="2" maxlength="240" placeholder="在这里输入文字…">在这里写下此刻。</textarea>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">字体</span>
+            <span class="select-wrap">
+              <select id="textFont">
+                <option value="'Backframe Songti','Songti SC','SimSun',serif">宋体 / 衬线</option>
+                <option value="'Backframe Songti','Noto Serif SC','Source Han Serif SC','Songti SC',serif">思源宋体</option>
+                <option value="'PingFang SC','Microsoft YaHei',sans-serif">黑体 / 无衬线</option>
+                <option value="'Noto Sans SC','Source Han Sans SC','Microsoft YaHei',sans-serif">思源黑体</option>
+                <option value="'Backframe Kaiti','Kaiti SC','KaiTi','STKaiti',serif">楷体</option>
+                <option value="'FangSong','STFangsong','Backframe Songti',serif">仿宋</option>
+                <option value="Georgia,'Times New Roman',serif">Georgia</option>
+                <option value="'Times New Roman',Times,serif">Times</option>
+                <option value="'Garamond','EB Garamond',serif">Garamond</option>
+                <option value="'Baskerville','Libre Baskerville',serif">Baskerville</option>
+                <option value="Arial,Helvetica,sans-serif">Arial</option>
+                <option value="Helvetica,'Helvetica Neue',sans-serif">Helvetica</option>
+                <option value="Verdana,Geneva,sans-serif">Verdana</option>
+                <option value="'Courier New',Courier,monospace">等宽</option>
+                <option value="Optima,Candara,sans-serif">Optima</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+          <label class="field field-compact">
+            <span class="field-label">粗细</span>
+            <span class="select-wrap">
+              <select id="textWeight">
+                <option value="300">细</option>
+                <option value="400" selected>常规</option>
+                <option value="500">中等</option>
+                <option value="600">半粗</option>
+                <option value="700">粗</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">字号 <output id="textSizeOut" for="textSize">32</output></span>
+            <input id="textSize" type="range" min="12" max="120" step="1" value="32">
+          </label>
+          <label class="color-field">
+            <span class="field-label">颜色</span>
+            <input id="textColor" type="color" value="#f0e6d2">
+          </label>
+        </div>
+        <div class="field">
+          <span class="field-label">对齐</span>
+          <div class="segmented segmented-3" role="group" aria-label="文字对齐">
+            <button type="button" class="seg is-active" data-text-align="left">左</button>
+            <button type="button" class="seg" data-text-align="center">中</button>
+            <button type="button" class="seg" data-text-align="right">右</button>
+          </div>
+        </div>
+        <p class="text-hint">在预览里拖动文字框；拖右下角圆点放大或缩小。</p>
+      </div>
+
+      <div class="subhead"><span>拍摄信息 EXIF</span><small>自动读取或手动填写</small></div>
+      <label class="switch-row text-exif-switch">
+        <span>
+          <strong>显示 EXIF</strong>
+          <small>读取相机、镜头、日期和拍摄参数</small>
+        </span>
+        <input id="exifToggle" type="checkbox">
+        <i class="switch" aria-hidden="true"></i>
+      </label>
+
+      <div class="text-config" id="exifConfig" hidden>
+        <p class="exif-status" id="exifStatus">上传 JPEG 后可读取 EXIF。</p>
+        <details class="exif-custom">
+          <summary>手动填写拍摄信息（可选，留空用自动识别）</summary>
+          <label class="field">
+            <span class="field-label">相机</span>
+            <input id="exifCamera" class="exif-custom-input" type="text" placeholder="例如 Canon EOS R5">
+          </label>
+          <label class="field">
+            <span class="field-label">镜头</span>
+            <input id="exifLens" class="exif-custom-input" type="text" placeholder="例如 RF 24-70mm F2.8">
+          </label>
+          <div class="field-row">
+            <label class="field"><span class="field-label">焦距</span><input id="exifFocal" class="exif-custom-input" type="text" placeholder="35mm"></label>
+            <label class="field"><span class="field-label">光圈</span><input id="exifAperture" class="exif-custom-input" type="text" placeholder="f/2.8"></label>
+          </div>
+          <div class="field-row">
+            <label class="field"><span class="field-label">快门</span><input id="exifShutter" class="exif-custom-input" type="text" placeholder="1/250"></label>
+            <label class="field"><span class="field-label">ISO</span><input id="exifIso" class="exif-custom-input" type="text" placeholder="ISO 200"></label>
+          </div>
+          <label class="field">
+            <span class="field-label">日期</span>
+            <input id="exifDate" class="exif-custom-input" type="text" placeholder="2026.12.14">
+          </label>
+          <button class="mini-btn" id="resetExifBtn" type="button">恢复自动识别</button>
+        </details>
+        <div class="text-layer-list" id="exifLayerList"></div>
+        <div class="exif-actions">
+          <button class="mini-btn" id="copyExifBtn" type="button">复制一份 EXIF（可放到任意位置）</button>
+        </div>
+        <div class="field">
+          <span class="field-label">版式</span>
+          <div class="segmented segmented-3" role="group" aria-label="EXIF 版式">
+            <button type="button" class="seg is-active" data-exif-style="stack">经典</button>
+            <button type="button" class="seg" data-exif-style="editorial">编辑部</button>
+            <button type="button" class="seg" data-exif-style="inline">单行</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">字体</span>
+            <span class="select-wrap">
+              <select id="exifFont">
+                <option value="'Backframe Songti','Songti SC','SimSun',serif">宋体 / 衬线</option>
+                <option value="'Backframe Songti','Noto Serif SC','Source Han Serif SC','Songti SC',serif">思源宋体</option>
+                <option value="'PingFang SC','Microsoft YaHei',sans-serif">黑体 / 无衬线</option>
+                <option value="'Noto Sans SC','Source Han Sans SC','Microsoft YaHei',sans-serif">思源黑体</option>
+                <option value="'Backframe Kaiti','Kaiti SC','KaiTi','STKaiti',serif">楷体</option>
+                <option value="'FangSong','STFangsong','Backframe Songti',serif">仿宋</option>
+                <option value="Georgia,'Times New Roman',serif">Georgia</option>
+                <option value="'Times New Roman',Times,serif">Times</option>
+                <option value="'Garamond','EB Garamond',serif">Garamond</option>
+                <option value="'Baskerville','Libre Baskerville',serif">Baskerville</option>
+                <option value="Arial,Helvetica,sans-serif">Arial</option>
+                <option value="Helvetica,'Helvetica Neue',sans-serif">Helvetica</option>
+                <option value="Verdana,Geneva,sans-serif">Verdana</option>
+                <option value="'Courier New',Courier,monospace">等宽</option>
+                <option value="Optima,Candara,sans-serif">Optima</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+          <label class="field field-compact">
+            <span class="field-label">粗细</span>
+            <span class="select-wrap">
+              <select id="exifWeight">
+                <option value="300">细</option>
+                <option value="400" selected>常规</option>
+                <option value="500">中等</option>
+                <option value="600">半粗</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">字号 <output id="exifSizeOut" for="exifSize">20</output></span>
+            <input id="exifSize" type="range" min="2" max="72" step="1" value="20">
+          </label>
+          <label class="color-field">
+            <span class="field-label">颜色</span>
+            <input id="exifColor" type="color" value="#f0e6d2">
+          </label>
+        </div>
+        <p class="text-hint">EXIF 会按内容自动收边，直接拖动即可放到任意位置；拖右下角圆点调字号。想上下都有信息，点「复制一份 EXIF」再拖到另一处。</p>
+      </div>
+
+      <div class="subhead"><span>水印与画框</span><small>画面内水印或照片外留白</small></div>
+      <div class="field wm-field">
+        <span class="field-label">水印 / 画框样式</span>
+        <span class="select-wrap">
+          <select id="wmStyle" aria-label="水印款式">
+            <option value="none">不加水印</option>
+            <optgroup label="画面内">
+              <option value="signature">机签 · 品牌 + 机型</option>
+              <option value="plate">参数条 · 半透明底</option>
+              <option value="thin">细线框 · 画面内</option>
+            </optgroup>
+            <optgroup label="画框 · 照片外留白">
+              <option value="mat">画廊白边</option>
+              <option value="fujiMat">品牌白框 · 底部字标</option>
+              <option value="fujiCard">参数卡 · 型号 + 四格</option>
+              <option value="fujiBar">信息条 · 型号 + 署名</option>
+              <option value="leicaBar">机型条 · 左机型 / 中圆标 / 右参数</option>
+            </optgroup>
+          </select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+        </span>
+      </div>
+
+      <div class="text-config" id="markConfig" hidden>
+        <div class="field">
+          <span class="field-label">位置</span>
+          <div class="segmented segmented-3" role="group" aria-label="机型水印位置">
+            <button type="button" class="seg" data-mark-pos="left">左下</button>
+            <button type="button" class="seg is-active" data-mark-pos="right">右下</button>
+            <button type="button" class="seg" data-mark-pos="center">中下</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label">颜色</span>
+          <div class="segmented segmented-3" role="group" aria-label="机型水印颜色">
+            <button type="button" class="seg is-active" data-mark-color="auto">自动</button>
+            <button type="button" class="seg" data-mark-color="white">白</button>
+            <button type="button" class="seg" data-mark-color="black">黑</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="markSize">字号 <output id="markSizeOut" for="markSize">34</output></label>
+          <input id="markSize" type="range" min="16" max="72" step="1" value="34">
+        </div>
+        <div class="field-row mark-checks">
+          <label class="check-inline"><input id="markSpecs" type="checkbox" checked><span>拍摄参数</span></label>
+          <label class="check-inline"><input id="markDate" type="checkbox" checked><span>日期</span></label>
+        </div>
+        <p class="text-hint">水印直接压在画面里，跟随机型与 EXIF；自动配色会按落点明暗取黑或白。</p>
+      </div>
+
+      <div class="text-config" id="frameConfig" hidden>
+        <div class="field">
+          <label class="field-label" for="framePad">边框宽度 <output id="framePadOut" for="framePad">100</output>%</label>
+          <input id="framePad" type="range" min="60" max="180" step="5" value="100">
+        </div>
+        <div class="field">
+          <span class="field-label">底色</span>
+          <div class="segmented segmented-3" role="group" aria-label="画框底色">
+            <button type="button" class="seg is-active" data-frame-tone="white">白</button>
+            <button type="button" class="seg" data-frame-tone="cream">米白</button>
+            <button type="button" class="seg" data-frame-tone="black">黑</button>
+          </div>
+        </div>
+        <label class="field">
+          <span class="field-label">署名</span>
+          <input id="frameAuthor" class="text-input text-input-single" type="text" maxlength="40" placeholder="Photo By K.T">
+        </label>
+        <p class="text-hint">照片四周留白，品牌字标、机型、拍摄参数和署名排进留白，成片尺寸会随之变大。</p>
+      </div>
+    </section>
+
+    <section class="panel-section" id="sec-brand" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">05</span>
+        <h2>品牌标识</h2>
+        <span class="section-hint">BRAND</span>
+      </div>
+      <p class="section-desc">在画面里叠加相机品牌 Logo 与机型文字，可直接拖动调整。</p>
+      <button class="mini-btn brand-add-btn" id="addBrandBtn" type="button">＋ 添加品牌 Logo + 机型</button>
+      <div class="brand-config" id="brandConfig" hidden>
+        <div class="field">
+          <span class="field-label">品牌标识颜色</span>
+          <div class="segmented segmented-3" role="group" aria-label="品牌标识颜色">
+            <button type="button" class="seg is-active" data-brand-color="auto">自动</button>
+            <button type="button" class="seg" data-brand-color="black">黑</button>
+            <button type="button" class="seg" data-brand-color="white">白</button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="brandSize">品牌标识大小 <output id="brandSizeOut" for="brandSize">46</output></label>
+          <input id="brandSize" type="range" min="20" max="100" step="1" value="46">
+        </div>
+        <p class="text-hint">自动使用当前相机的品牌 SVG Logo 与机型；直接在画面上拖动即可调整位置，拖右下角圆点调大小。无需先打开「显示 EXIF」。</p>
+      </div>
+    </section>
+
+    <section class="panel-section" id="sec-export" data-panel-section>
+      <div class="section-head">
+        <span class="step-no">06</span>
+        <h2>导出</h2>
+        <span class="section-hint">OUTPUT</span>
+      </div>
+      <p class="section-desc">选择成片类型与文件格式，确认尺寸后导出到本地。</p>
+
+      <div class="field">
+        <span class="field-label">成片类型</span>
+        <div class="segmented segmented-3" role="group" aria-label="成片类型">
+          <button type="button" class="seg is-active" data-out="photo">照片</button>
+          <button type="button" class="seg" data-out="gif">动图</button>
+          <button type="button" class="seg" data-out="video">视频</button>
+        </div>
+        <p class="text-hint out-kind-hint" id="outKindHint" hidden></p>
+      </div>
+
+      <div id="photoConfig">
+      <div class="field">
+        <span class="field-label">文件格式</span>
+        <div class="segmented segmented-wide" role="group" aria-label="导出格式">
+          <button type="button" class="seg is-active" data-format="jpeg">JPEG</button>
+          <button type="button" class="seg" data-format="png">PNG 无损</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="sizeSelect">尺寸</label>
+        <div class="select-wrap">
+          <select id="sizeSelect">
+            <option value="original">原图宽度</option>
+            <option value="4096">4096 px 宽</option>
+            <option value="3000">3000 px 宽</option>
+            <option value="2048">2048 px 宽</option>
+            <option value="1600">1600 px 宽</option>
+          </select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+        </div>
+      </div>
+
+      <div class="control" id="qualityControl">
+        <div class="control-head">
+          <label for="quality">JPEG 画质</label>
+          <output id="qualityOut" for="quality">98</output>
+        </div>
+        <input id="quality" type="range" min="90" max="100" step="1" value="98">
+      </div>
+
+      <label class="switch-row" id="exifWriteRow">
+        <span>
+          <strong>写回 EXIF</strong>
+          <small>JPEG 导出保留原片拍摄信息，自动归正方向并去掉 GPS</small>
+        </span>
+        <input id="exifWriteToggle" type="checkbox" checked>
+        <i class="switch" aria-hidden="true"></i>
+      </label>
+      </div>
+
+      <div id="gifConfig" hidden>
+        <div class="field">
+          <label class="field-label" for="gifWidth">动图宽度</label>
+          <div class="select-wrap">
+            <select id="gifWidth">
+              <option value="480">480 px</option>
+              <option value="640" selected>640 px</option>
+              <option value="800">800 px</option>
+              <option value="1000">1000 px</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </div>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">帧率</span>
+            <span class="select-wrap">
+              <select id="gifFps">
+                <option value="8">8 fps</option>
+                <option value="10" selected>10 fps</option>
+                <option value="12">12 fps</option>
+                <option value="15">15 fps</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-label">时长</span>
+            <span class="select-wrap">
+              <select id="gifSpan">
+                <option value="0">全部</option>
+                <option value="3">前 3 秒</option>
+                <option value="5">前 5 秒</option>
+                <option value="8">前 8 秒</option>
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+            </span>
+          </label>
+        </div>
+        <p class="text-hint" id="gifHint">把视频或动图套上边框再出成 GIF，可无限循环播放。</p>
+      </div>
+
+      <div id="videoConfig" hidden>
+        <div class="field">
+          <label class="field-label" for="videoWidth">视频宽度</label>
+          <div class="select-wrap">
+            <select id="videoWidth">
+              <option value="0" selected>原视频宽度（不缩放）</option>
+              <option value="1440">1440 px</option>
+              <option value="1080">1080 px</option>
+              <option value="720">720 px</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </div>
+        </div>
+        <p class="text-hint">按所选片段逐帧合成导出（默认整段、不限时长），保留原声；优先使用 H.264 MP4，环境不支持时自动切换兼容模式。</p>
+      </div>
+
+      <button class="export-btn" id="exportBtn" type="button">
+        <span class="export-btn-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/></svg>
+          <span id="exportLabel">导出 JPEG</span>
+        </span>
+        <span class="export-size" id="exportSize">1279 × 1706</span>
+      </button>
+
+      <p class="quality-note" id="qualityNote">
+        默认导出 JPEG，适合直接保存到相册；需要无损时再切到 PNG。
+      </p>
+
+
+      <details class="about-box">
+        <summary>
+          <span>画质与素材说明</span>
+          <span class="about-mark">i</span>
+        </summary>
+        <p>下半部会按所选比例裁切原图；相机取屏幕面，手机取正面。相机为真实产品图，手机为设备重绘；仅用于非商业构图演示。</p>
+      </details>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="成片预览">
+    <div class="stage-head">
+      <div class="stage-title">
+        <span class="live-dot"></span>
+        <button class="vertical-floating-eyedrop" id="verticalFloatingEyedrop" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 3-2 2M17 5l2 2M4 20l6.5-2 9-9a2.1 2.1 0 0 0-3-3l-9 9L4 20Z"/><path d="m9 15 2 2"/></svg>
+          <span>吸管取色</span>
+        </button>
+      </div>
+      <div class="stage-head-right">
+        <span id="stageDevice">RICOH GR IV</span>
+        <span class="stage-divider"></span>
+        <span id="canvasDims">—</span>
+        <span class="preview-tag" id="previewTag">示例</span>
+      </div>
+    </div>
+
+    <div class="canvas-shell" id="canvasShell">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-art" aria-hidden="true">
+          <span class="empty-top"></span>
+          <span class="empty-bottom"></span>
+          <span class="empty-cam"></span>
+        </div>
+        <strong>先放一张照片或视频进来</strong>
+        <span class="empty-sub">点击选择或拖入这里（桌面也可 Ctrl+V 粘贴）</span>
+        <button class="empty-pick-btn" id="emptyPickBtn" type="button">选择照片 / 视频</button>
+      </div>
+
+      <div class="canvas-holder" id="canvasHolder" hidden>
+        <canvas id="previewCanvas" aria-label="边框成片预览"></canvas>
+        <div class="overlay-layer" id="overlayLayer" hidden>
+          <div class="text-overlays" id="textOverlays"></div>
+          <div class="exif-overlays" id="exifOverlays"></div>
+          <div class="vertical-sample-hint" id="verticalSampleHint" hidden>吸管已开启 · 点击照片取色</div>
+        </div>
+        <span class="crop crop-tl"></span>
+        <span class="crop crop-tr"></span>
+        <span class="crop crop-bl"></span>
+        <span class="crop crop-br"></span>
+        <span class="frame-code">FRAME 01 · 35MM</span>
+      </div>
+
+      <div class="stage-shutter" id="stageShutter" aria-hidden="true"></div>
+
+      <div class="stage-loader" id="stageLoader" hidden><i></i><span>正在生成</span></div>
+    </div>
+
+    <div class="stage-foot">
+      <div class="stage-foot-left">
+        <span class="foot-badge" id="bottomBadge">画面比例</span>
+        <span class="stage-foot-note">素材不会离开你的设备</span>
+      </div>
+      <div class="stage-foot-right">
+        <span class="kbd">Ctrl</span><span class="plus">+</span><span class="kbd">Enter</span>
+        <button class="stage-export-btn" id="stageExportBtn" type="button">
+          <span id="stageExportLabel">导出 JPEG</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal" id="deviceModal" hidden>
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deviceModalTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow">DEVICE LIBRARY</span>
+        <h2 id="deviceModalTitle">选择一台设备</h2>
+        <p>相机取屏幕面，手机取正面。按厂商与类别整理，共 <span id="modalDeviceCount">167</span> 台。</p>
+      </div>
+      <button class="modal-close" id="modalClose" type="button" aria-label="关闭设备库">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-toolbar">
+      <label class="device-search" for="deviceSearch">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+        <input id="deviceSearch" type="search" placeholder="搜索机型 / 厂商 / 别名，如 佳能r6、a7m4、富士" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="modal-tabs" role="tablist" aria-label="设备类型">
+        <button type="button" class="is-active" data-filter="all" role="tab" aria-selected="true" aria-controls="deviceGrid">全部 <b>167</b></button>
+        <button type="button" data-filter="camera" role="tab" aria-selected="false" aria-controls="deviceGrid" tabindex="-1">相机 <b>128</b></button>
+        <button type="button" data-filter="phone" role="tab" aria-selected="false" aria-controls="deviceGrid" tabindex="-1">手机 <b>39</b></button>
+      </div>
+      <label class="brand-filter" for="brandFilter">
+        <span>厂商</span>
+        <select id="brandFilter">
+          <option value="all">全部厂商</option>
+        </select>
+      </label>      <label class="brand-filter" for="catFilter">
+        <span>类别</span>
+        <select id="catFilter">
+          <option value="all">全部类别</option>
+        </select>
+      </label>
+      <button class="modal-random" id="modalRandom" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l10 10h3"/><path d="m17 4 3 3-3 3"/><path d="M4 17h3l10-10h3"/><path d="m17 14 3 3-3 3"/></svg>
+        随机
+      </button>
+    </div>
+    <div class="device-grid" id="deviceGrid"></div>
+    <div class="modal-foot">
+      相机为真实产品图，手机为设备重绘；仅用于非商业构图演示，名称与商标归各自所有者。
+    </div>
+  </div>
+</div>
+
+<section class="guide" aria-labelledby="guideTitle">
+  <header class="guide-head">
+    <span class="guide-kicker">HOW TO USE · 使用说明</span>
+    <h2 id="guideTitle">五步，用 Backframe 出片</h2>
+    <p>全程在本机完成，照片和视频都不会离开你的设备。</p>
+  </header>
+  <ol class="guide-steps">
+    <li>
+      <span class="guide-no">01</span>
+      <h3>放入照片或视频</h3>
+      <p>拖入、点击选择，或按 Ctrl+V 粘贴。JPG / PNG / WebP / AVIF / GIF 都可以，MP4 / MOV / WebM 视频也能直接放进相机屏幕；竖图自动切到 3:4，也可手动改比例。</p>
+    </li>
+    <li>
+      <span class="guide-no">02</span>
+      <h3>选一台设备</h3>
+      <p>设备库按厂商和类别分组：微单、单反、中画幅、卡片机、电影机、运动相机、无人机与手机，可按厂商筛选，也可以随机一台。</p>
+    </li>
+    <li>
+      <span class="guide-no">03</span>
+      <h3>调画面</h3>
+      <p>相机背景、虚化与暗角、玻璃反光、设备大小和位置都能调；排版模板有分栏、分栏旋转、模糊全屏、单机抠图、两种拍立得相纸，以及上下拼 / 左机右文 / 左右拼三种机型卡片。竖图会多出「竖屏排版」分区，可单独调整相机位置、大小与背景色。</p>
+    </li>
+    <li>
+      <span class="guide-no">04</span>
+      <h3>加文字与 EXIF</h3>
+      <p>可叠加多段文字；EXIF 能读真实拍摄参数，支持经典、编辑部、单行三种版式，可复制多份拖到任意位置；还能加一条品牌 Logo + 机型标识。</p>
+    </li>
+    <li>
+      <span class="guide-no">05</span>
+      <h3>导出成片</h3>
+      <p>静态成片支持 JPEG 或 PNG 无损，也可导出 GIF 动图与 MP4 视频；尺寸可选原图宽度或指定宽度；Ctrl+Enter 也能直接导出。</p>
+    </li>
+  </ol>
+  <ul class="guide-tips">
+    <li>背景色旁的「吸管」可以直接从照片里取色。</li>
+    <li>「裁切位置」和「裁切缩放」用来微调照片在下半部的构图。</li>
+    <li>自定义比例可填 4:5、2.35:1 等任意宽高比；所有设置都只存在这台电脑上。</li>
+  </ul>
+</section>
+
+<section class="legal" aria-labelledby="legalTitle">
+  <h2 id="legalTitle">声明</h2>
+  <ul>
+    <li>本工具完全在本机运行：照片、视频、EXIF 与成片都不会上传，也不需要联网。</li>
+    <li>相机外观为真实产品图，手机为矢量重绘，仅用于个人非商业创作；各品牌名称与商标归其所有者所有，本工具与任何品牌无关联。</li>
+    <li>首页封面照片《落花时节又逢君》的原图作者为抖音 @日日葵花🌻（抖音号 tuijitui1982），版权归原作者所有。</li>
+    <li>成片的著作权归照片作者本人；请勿用本工具处理他人作品并声称原创。</li>
+    <li>本工具免费分享，请勿商业倒卖或二次打包销售。</li>
+  </ul>
+</section>
+<footer class="site-footer">
+  <span class="footer-brand">
+    Backframe
+  </span>
+  <span>素材只在本地处理</span>
+  <span>示例图 · 作者提供</span>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="save-sheet" id="saveSheet" hidden>
+  <div class="save-sheet-card" role="dialog" aria-modal="true" aria-labelledby="saveSheetTitle">
+    <div class="save-sheet-head">
+      <strong id="saveSheetTitle">保存成片</strong>
+      <button class="save-sheet-close" id="saveSheetClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <img id="saveSheetImage" alt="成片预览">
+    <p>长按图片，选择「存储到照片」即可保存到相册。</p>
+    <a class="save-sheet-download" id="saveSheetDownload" href="#" download>下载文件</a>
+  </div>
+</div>
+
+<script src="assets/devices-inline.js" defer></script>
+<script src="assets/thumbs-inline.js" defer></script>
+<script src="assets/brands-inline.js" defer></script>
+<script src="pay-config.js" defer></script>
+<script src="assets/vendor/mp4-muxer.js" defer></script>
+<script src="panel-ux.js" defer></script>
+<script src="app.js" defer></script>
+<script src="assets/vendor/gsap.min.js" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="motion.js" defer></script>
+</body>
+</html>
