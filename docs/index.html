@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backframe · 把照片放回相机</title>
+<meta name="description" content="Backframe：本地离线把照片 / 视频放回 167 台相机与手机屏幕，支持 JPEG / PNG / GIF / MP4 导出。">
+<style>
+  :root { color-scheme: light dark; --bg:#171411; --panel:#221d18; --ink:#f4eee5; --muted:#b9ad9e; --gold:#d9b36c; --line:#3a3128; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f0e8; --panel:#fffaf1; --ink:#241e17; --muted:#6d6154; --gold:#9a6b22; --line:#e1d7c7; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+  a { color: var(--gold); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 64px 0 36px; }
+  .eyebrow { color: var(--gold); letter-spacing: .18em; font-size: 13px; text-transform: uppercase; }
+  h1 { margin: 12px 0 14px; font-size: clamp(34px, 6vw, 62px); line-height: 1.1; }
+  .lede { max-width: 760px; color: var(--muted); font-size: 19px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+  .btn { display: inline-block; padding: 11px 22px; border-radius: 999px; text-decoration: none; font-weight: 650; border: 1px solid var(--gold); }
+  .btn.primary { background: var(--gold); color: #1a140c; }
+  .meta { margin-top: 16px; color: var(--muted); font-size: 13.5px; }
+  .hero { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 70px rgba(0,0,0,.25); }
+  .hero img { width: 100%; display: block; }
+  section { padding: 34px 0; }
+  h2 { font-size: 26px; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .shots figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .shots img { width: 100%; display: block; }
+  .shots figcaption { padding: 10px 14px; color: var(--muted); font-size: 13px; }
+  footer { padding: 30px 0 56px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Backframe · Local-first</div>
+    <h1>把照片 / 视频放回相机与手机的屏幕里</h1>
+    <p class="lede">167 台相机与手机、9 种竖构图 / 8 种横构图模板、EXIF / 水印 / 品牌标识，以及 JPEG、PNG、GIF、MP4 / WebM 导出。所有合成与导出都在本机完成，不上传、不联网、无账号。</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/zhoumengyang17/Backframe/releases/latest">下载最新版（Releases）</a>
+      <a class="btn" href="https://github.com/zhoumengyang17/Backframe">查看 GitHub 仓库</a>
+    </div>
+    <div class="meta">Windows 10 / 11 x64 · 单文件 EXE 或离线 HTML · PolyForm Noncommercial 1.0.0</div>
+  </header>
+
+  <div class="hero">
+    <img src="assets/editor-dark.jpg" alt="Backframe 编辑器深色主题界面">
+  </div>
+
+  <section>
+    <h2>它能做什么</h2>
+    <div class="grid">
+      <div class="card"><h3>167 台设备</h3><p>128 台相机 + 39 台手机，支持中文品牌别名搜索、筛选、随机与按 EXIF 自动选机型。</p></div>
+      <div class="card"><h3>本地合成与导出</h3><p>Canvas / WebCodecs 本地渲染；支持 JPEG、PNG、GIF 与带原声的 MP4 / WebM，视频时长不限。</p></div>
+      <div class="card"><h3>文字、水印与 EXIF</h3><p>多段文字、EXIF 多图层、自定义 EXIF、8 种水印 / 画框，以及 9 个品牌的 SVG 标识。</p></div>
+      <div class="card"><h3>完全离线</h3><p>单文件页面不引用外部脚本、字体或图片；无埋点、无登录，照片与成片不会离开本机。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>界面预览</h2>
+    <div class="shots">
+      <figure><img src="assets/editor-light.jpg" alt="浅色主题编辑器"><figcaption>编辑器 · 浅色主题</figcaption></figure>
+      <figure><img src="assets/devices.jpg" alt="167 台设备库"><figcaption>设备库 · 167 台</figcaption></figure>
+      <figure><img src="assets/mobile-dark.jpg" alt="移动端窄屏布局"><figcaption>移动端窄屏布局</figcaption></figure>
+      <figure><img src="assets/hero-dark.jpg" alt="首页主视觉"><figcaption>首页主视觉</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>开始使用</h2>
+    <div class="grid">
+      <div class="card"><h3>Windows 便携包</h3><p>从 Releases 下载 zip，解压后双击 <code>Backframe.exe</code>。首次运行如遇 SmartScreen，请核对 SHA-256 并选择「更多信息 → 仍要运行」。</p></div>
+      <div class="card"><h3>离线网页版</h3><p>下载 <code>Backframe.html</code>，用 Edge / Chrome 打开即可，不需要安装。</p></div>
+      <div class="card"><h3>从源码构建</h3><p>Windows + Node.js 18+，在仓库根目录运行 <code>powershell -ExecutionPolicy Bypass -File .\local\build.ps1</code>。</p></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Backframe 是免费分享的本地离线工具，仅限个人非商业使用。相机 / 手机品牌与标识归各自权利人所有，本工具与任何品牌无关联。详见仓库 <a href="https://github.com/zhoumengyang17/Backframe/blob/main/LICENSE">LICENSE</a> 与 <a href="https://github.com/zhoumengyang17/Backframe/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>。</p>
+  </footer>
+</div>
+</body>
+</html>

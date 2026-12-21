@@ -1,0 +1,12 @@
+{
+  "name": "backframe",
+  "version": "1.0.0.1",
+  "private": true,
+  "description": "Backframe — place photos and videos back inside the screens of 167 cameras and phones, fully offline in the browser.",
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "check": "node --check local/app.js && node --check local/panel-ux.js && node --check local/motion.js && node --check local/pay-config.js && node --check local/build-inline.mjs",
+    "build:inline": "node local/build-inline.mjs",
+    "test": "python -m unittest discover -s tests -v"
+  }
+}

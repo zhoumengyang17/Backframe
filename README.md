@@ -4,7 +4,9 @@
 
 简体中文 · [English](#english)
 
-[![Release](https://img.shields.io/github/v/release/zhoumengyang17/Backframe?display_name=tag)](https://github.com/zhoumengyang17/Backframe/releases) [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Web-blue)](#下载与安装) [![Offline](https://img.shields.io/badge/100%25-offline-2f855a)](#隐私与数据)
+[![CI](https://github.com/zhoumengyang17/Backframe/actions/workflows/ci.yml/badge.svg)](https://github.com/zhoumengyang17/Backframe/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/zhoumengyang17/Backframe?display_name=tag)](https://github.com/zhoumengyang17/Backframe/releases) [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%7C%20Web-blue)](#下载与安装) [![Offline](https://img.shields.io/badge/100%25-offline-2f855a)](#隐私与数据)
+
+**项目主页 / 在线展示**：<https://zhoumengyang17.github.io/Backframe/>
 
 ![Backframe 编辑器（深色主题）](docs/assets/editor-dark.jpg)
 
@@ -19,18 +21,18 @@
 
 | 文件 | 平台 | 说明 |
 |---|---|---|
-| **[Backframe-1.0.0-windows-x64.zip](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0/Backframe-1.0.0-windows-x64.zip)** | Windows 10 / 11 x64 | 便携包（44 MB）：解压到任意目录，双击 `Backframe.exe` 即可 |
-| **[Backframe.exe](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0/Backframe.exe)** | Windows 10 / 11 x64 | 单文件可执行程序，约 30 MB；页面已内嵌，运行时调用系统 Edge 打开本地页面 |
-| **[Backframe.html](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0/Backframe.html)** | 现代浏览器 | 单文件离线网页版，约 30 MB；下载后用浏览器直接打开即可（推荐 Edge / Chrome） |
+| **[Backframe-1.0.0.1-windows-x64.zip](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.1/Backframe-1.0.0.1-windows-x64.zip)** | Windows 10 / 11 x64 | 便携包（44 MB）：解压到任意目录，双击 `Backframe.exe` 即可 |
+| **[Backframe.exe](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.1/Backframe.exe)** | Windows 10 / 11 x64 | 单文件可执行程序，约 30 MB；页面已内嵌，运行时调用系统 Edge 打开本地页面 |
+| **[Backframe.html](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.1/Backframe.html)** | 现代浏览器 | 单文件离线网页版，约 30 MB；下载后用浏览器直接打开即可（推荐 Edge / Chrome） |
 
 - Windows 便携包内含 `Backframe.exe`、`Backframe.html`、`Backframe.ico`、`说明.txt`、`LICENSE` 与第三方说明，不需要安装、不需要联网。
 - 也可以直接在本仓库下载源码，打开 `local/index.html`（需与 `local/` 目录一起），或按[从源码构建](#从源码构建)自行打包。
-- 当前版本：`v1.0.0`（2026-12-20）。
+- 当前版本：`v1.0.0.1`（2026-12-21 仓库审查修订；应用功能与 `v1.0.0` 相同）。
 
 ### 校验（SHA-256）
 
 ```text
-fd6a5d08758b5303b462af2bac29a2ff11c4ae469061b112a098b0bf40084d80  Backframe-1.0.0-windows-x64.zip
+a230d9066f52cf930b49eb82e2213c021fc8f95a45c9c2266ea3b9ce22155dc2  Backframe-1.0.0.1-windows-x64.zip
 d092a27442517540cfc6138aaeabd8920ae8472935206883e9f084b020fd49fc  Backframe.exe
 45b859ce91080e5e4da6c26918cc5d7df0c41229068b4908b3a63879d22aef20  Backframe.html
 ```
@@ -125,9 +127,13 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 │  ├─ build.ps1                # 一键构建 HTML + EXE
 │  └─ assets/                  # 设备库、缩略图、品牌 Logo、字体、示例图、第三方库
 ├─ docs/assets/                # README 界面截图
+├─ docs/index.html            # GitHub Pages 项目主页
+├─ tests/test_repo.py         # 构建与仓库自检
+├─ .github/                   # CI、Issue 模板与 PR 模板
 ├─ 说明.txt                    # 随包中文使用说明
 ├─ CHANGELOG.md                # 更新记录
 ├─ THIRD-PARTY-NOTICES.md      # 第三方组件与素材说明
+├─ CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md
 ├─ LICENSE                     # PolyForm Noncommercial 1.0.0
 └─ README.md
 ```
@@ -148,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 
 ## 更新日志
 
-见 [CHANGELOG.md](CHANGELOG.md)。首个公开版本 `v1.0.0`（2026-12-20）合并了线上版新功能、青影（Qing-Frame-Shadow）可借鉴的机型卡片与胶片颗粒等设计，并完成了一轮全站 bug / 交互 / UI / 无障碍全面审查修复。
+见 [CHANGELOG.md](CHANGELOG.md)。`v1.0.0.1`（2026-12-21）补齐 CI、测试、社区健康文件、GitHub Pages 项目主页与文档一致性检查，应用代码与 `v1.0.0` 完全相同。首个公开版本 `v1.0.0`（2026-12-20）合并了线上版新功能、青影（Qing-Frame-Shadow）可借鉴的机型卡片与胶片颗粒等设计，并完成了一轮全站 bug / 交互 / UI / 无障碍全面审查修复。
 
 ## 许可与致谢
 
@@ -158,7 +164,7 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 - 使用了 [GSAP](https://gsap.com/) + ScrollTrigger、[mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 等优秀开源项目，以及内置的宋体 / 楷体子集字体。
 - 相机外观为真实产品图，手机为矢量重绘；各品牌名称与商标归其所有者所有，本工具与任何品牌无关联。
 
-如果这个项目对你有帮助，欢迎 Star、提 Issue 或 PR；也欢迎分享你用 Backframe 做出来的成片。
+如果这个项目对你有帮助，欢迎 Star、提 Issue 或 PR；也欢迎分享你用 Backframe 做出来的成片。参与贡献前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 与 [SECURITY.md](SECURITY.md)。
 
 ## English
 

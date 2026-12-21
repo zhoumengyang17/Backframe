@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞私下报告 / Private security report
+    url: https://github.com/zhoumengyang17/Backframe/security/advisories/new
+    about: 请不要公开提交安全问题；通过 GitHub Security Advisories 私下联系维护者。
+  - name: 查看最新发布 / Latest release
+    url: https://github.com/zhoumengyang17/Backframe/releases
+    about: 下载最新 Windows 便携包、单文件 EXE 或离线 HTML，并核对 SHA-256。

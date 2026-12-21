@@ -1,4 +1,4 @@
-﻿Backframe · 本地版（2026-12-20 全面审查修复）
+﻿Backframe · 本地版（v1.0.0.1，2026-12-21 仓库审查修订）
 ========================================
 
 单文件离线版。双击「Backframe.exe」即可打开，不需要联网、不需要登录，
@@ -78,21 +78,11 @@
 - Backframe.exe：主程序，页面已内嵌，约 30 MB，可直接发给别人
 - Backframe.html：同一页面的单文件版，用浏览器打开即可
 - Backframe.ico：图标源文件（胶卷单格标记）
-- local\：本地源码目录
+- 本仓库 GitHub 的 local\ 目录：完整源码与构建脚本（发布包不包含历史备份）
   · index.html / app.js / styles.css / theme.css / local.css / polish.css / theme-light.css / motion.js / panel-ux.js
   · pay-config.js（本地版付费开关，默认关闭）/ Program.cs（exe 启动壳）
   · assets\（设备库、缩略图、品牌 Logo、字体、示例图、gsap 等第三方库）
   · build-inline.mjs（拼单文件 HTML）/ build.ps1（一键构建 html + exe）
-- backup_20261220_pre-merge\：首次合并前的旧版成品与旧源码备份
-- backup_20261220_pre-qingmerge\：合入青影版式前的备份
-- backup_20261220_pre-bugfix\：本轮修复前的备份
-- backup_20261220_pre-uifix\：首页三处调整前的备份
-- backup_20261220_pre-devices2\：补齐新手机与换默认机型前的备份
-- backup_20261220_pre-theme\：加入深色 / 浅色 / 跟随设备主题切换前的备份
-- backup_20261220_pre-backframe\：整体更名为 Backframe 前的备份
-- backup_20261220_pre-layoutfix\：全站布局遮挡修复前的备份
-- backup_20261220_pre-panelux\：左侧编辑栏交互优化前的备份
-- backup_20261220_pre-fullaudit\：本轮全面审查与修复前的备份
 
 声明
 - 本工具完全在本机运行，照片、EXIF 与成片都不会上传，也不需要联网

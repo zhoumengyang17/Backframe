@@ -2,6 +2,27 @@
 
 本项目的版本记录。二进制发布见 [GitHub Releases](https://github.com/zhoumengyang17/Backframe/releases)。
 
+## v1.0.0.1 — 2026-12-21
+
+仓库审查与发布标准化修订；**应用功能与 `v1.0.0` 完全相同**（`Backframe.exe` / `Backframe.html` 校验值不变）。
+
+### 新增
+
+- 新增 GitHub Actions CI：检查全部 JavaScript 语法、运行单文件离线构建与仓库自检。
+- 新增 `tests/test_repo.py`（单文件构建、外链清理、JS 语法与关键文件检查）。
+- 新增 GitHub Pages 项目主页 `docs/index.html` 与仓库 `package.json`。
+- 补齐 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、Issue 表单、PR 模板。
+- README 增加 CI 徽章、项目主页链接与贡献入口。
+
+### 修正
+
+- `说明.txt` 移除 GitHub 仓库中并不存在的历史备份目录说明，改为指向仓库 `local/` 源码目录；同步更新便携包内说明文本。
+- 便携包文件名更新为 `Backframe-1.0.0.1-windows-x64.zip`（内部程序与页面文件未改动，SHA-256 见 README）。
+
+### 发布策略
+
+- 同一大版本系列（`1.0.0.x`）仅保留最新小版本，旧版本 `v1.0.0` 的 Release 与标签在 `v1.0.0.1` 发布后移除。
+
 ## v1.0.0 — 2026-12-20
 
 首个公开版本。整合了 Backframe（前身 OneFrameStudio）的完整本地离线功能，并完成一轮全站 bug、交互、UI 与无障碍审查修复。

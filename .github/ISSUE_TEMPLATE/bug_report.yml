@@ -1,0 +1,45 @@
+name: Bug Report / 错误报告
+description: Report a reproducible bug in Backframe / 报告可复现的错误
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: 请先确认你使用的是本仓库最新 Release，并尽量附上截图与复现步骤。安全问题请按 SECURITY.md 私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: Backframe 版本
+      placeholder: "例如 v1.0.0.1 / v1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      placeholder: "Windows 版本 / Edge 或 Chrome 版本 / 使用的是 exe 还是 Backframe.html"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序写明每一步操作
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 截图、素材类型（照片/视频/GIF）、控制台报错等
