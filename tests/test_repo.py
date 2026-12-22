@@ -39,6 +39,7 @@ class BackframeRepoTest(unittest.TestCase):
             "local/build-inline.mjs",
             "docs/index.html",
             "docs/assets/editor-dark.jpg",
+            "examples/README.md",
         ]:
             self.assertTrue((ROOT / rel).is_file(), f"missing {rel}")
 

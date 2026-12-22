@@ -37,6 +37,8 @@ d092a27442517540cfc6138aaeabd8920ae8472935206883e9f084b020fd49fc  Backframe.exe
 45b859ce91080e5e4da6c26918cc5d7df0c41229068b4908b3a63879d22aef20  Backframe.html
 ```
 
+发布页同时提供 [`SHA256SUMS.txt`](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.1/SHA256SUMS.txt)，下载后可用 `sha256sum -c SHA256SUMS.txt` 一键校验。
+
 ## Backframe 是什么
 
 Backframe 是一款**把照片 / 视频「放回」相机或手机屏幕里**的离线画面工具：选一台相机或手机，放进一张照片或一段视频，加上文字、EXIF 拍摄信息、水印 / 画框或品牌标识，然后导出成片。它适合做摄影分享图、器材评测配图、朋友圈 / 小红书封面、短视频封面和「假装直出」的样张。
@@ -85,6 +87,8 @@ Backframe 是一款**把照片 / 视频「放回」相机或手机屏幕里**的
 5. **添加品牌标识（可选）**：在「05 品牌标识」里点「＋ 添加品牌 Logo + 机型」。
 6. **导出成片**：在「06 导出」里先选照片 / 动图 / 视频，再选文件格式与尺寸；`Ctrl+Enter` 可直接导出，导出中按 `Esc` 可取消（视频 / 动图取消后不会留下残缺文件）。
 
+更多按场景拆解的流程见 [examples/README.md](examples/README.md)。
+
 ## 从源码构建
 
 构建只需要 Windows 自带组件和 Node.js，不需要安装 npm 依赖：
@@ -128,6 +132,7 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 │  └─ assets/                  # 设备库、缩略图、品牌 Logo、字体、示例图、第三方库
 ├─ docs/assets/                # README 界面截图
 ├─ docs/index.html            # GitHub Pages 项目主页
+├─ examples/README.md         # 常见出片场景示例
 ├─ tests/test_repo.py         # 构建与仓库自检
 ├─ .github/                   # CI、Issue 模板与 PR 模板
 ├─ 说明.txt                    # 随包中文使用说明
