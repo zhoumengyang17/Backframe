@@ -8,8 +8,10 @@ Backframe 的原创代码、界面与文档以 [PolyForm Noncommercial License 1
 |---|---|---|
 | [GSAP](https://gsap.com/) + ScrollTrigger | 首页与编辑器的入场、滚动动效 | GreenSock Standard "No Charge" License（https://gsap.com/standard-license/） |
 | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) | 浏览器端 MP4 封装 | MIT License，© Vanilagy |
+| [libheif-js](https://github.com/tigermit/libheif-js)（`libheif-bundle.js`，内含 libheif WASM） | 浏览器本地解码 HEIC / HEIF 图像 | GNU LGPL 3.0，libheif © struktur AG 及贡献者；随附 `libheif-LICENSE.txt` |
+| [h264-mp4-encoder](https://github.com/TrevorSundberg/h264-mp4-encoder)（`h264-mp4-encoder.web.js`） | 无 WebCodecs H.264 时的软件 H.264 + MP4 兜底 | MIT License，© Trevor Sundberg；内含 minih264（BSD）与 libmp4v2（MPL 1.1 / LGPL）组件，随附 `h264-mp4-encoder-LICENSE.md` |
 
-对应文件位于 `local/assets/vendor/`。各组件完整许可条款请以各自官方仓库为准。
+对应文件位于 `local/assets/vendor/`（本地源码目录 `源码/assets/vendor/`）。各组件完整许可条款请以各自官方仓库及随附许可文件为准。
 
 ## 字体
 

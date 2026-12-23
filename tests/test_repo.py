@@ -24,6 +24,8 @@ JS_FILES = [
     "assets/vendor/gsap.min.js",
     "assets/vendor/ScrollTrigger.min.js",
     "assets/vendor/mp4-muxer.js",
+    "assets/vendor/libheif-bundle.js",
+    "assets/vendor/h264-mp4-encoder.web.js",
 ]
 
 

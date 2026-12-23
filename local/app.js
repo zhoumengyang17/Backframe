@@ -2494,7 +2494,6 @@
     els.sizeSelect.value = "original";
     rebuildSizeOptions();
     state.outKind = "video";
-    if (effectiveLayout() === "cutout") state.outKind = "photo";
     state.gifFile = null;
     syncVideoUI();
     updateExportMeta();
@@ -2708,22 +2707,64 @@
   }
 
   async function renderVideoBlob() {
-    if (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) {
+    if (effectiveLayout() === "cutout") return renderVideoBlobTransparent();
+    let lastError = null;
+    const tryStep = async (label, fn) => {
       try {
-        const result = await renderVideoWebCodecs();
-        if (result && result.blob && result.blob.size > Math.max(12000, result.dur * 6000)) {
-          result.mode = "webcodecs";
-          return result;
-        }
-        throw new Error("逐帧编码结果异常");
+        const result = await fn();
+        const minBytes = result && result.mode === "software" ? 1024 : Math.max(12000, (result && result.dur || 0) * 6000);
+        if (result && result.blob && result.blob.size > minBytes) return result;
+        throw new Error(label + "结果异常");
       } catch (err) {
         if (isExportCancelled(err)) throw err; // 用户主动取消（Esc）：不静默回退，直接向上报告
-        if (window.console && console.warn) console.warn("WebCodecs video export failed, using fallback:", err);
+        lastError = err;
+        if (window.console && console.warn) console.warn(label + " failed, trying next:", err);
+        return null;
+      }
+    };
+    // 1) WebCodecs H.264 + AAC MP4（逐帧、最稳定）
+    if (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) {
+      const result = await tryStep("WebCodecs H.264", async () => {
+        const r = await renderVideoWebCodecs({ allowNonAvc: false });
+        r.mode = "webcodecs";
+        return r;
+      });
+      if (result) return result;
+    }
+    // 2) MediaRecorder 的 MP4（H.264 + AAC）实时录制
+    if (window.MediaRecorder) {
+      const result = await tryStep("MediaRecorder H.264", async () => {
+        const r = await renderVideoBlobFallback({ mp4Only: true });
+        r.mode = "fallback";
+        return r;
+      });
+      if (result) return result;
+    }
+    // 3) 软件 H.264（WASM minih264 + mp4-muxer）兜底：保证仍输出标准 H.264 MP4
+    if (window.HME && typeof window.HME.createH264MP4Encoder === "function" && window.Mp4Muxer) {
+      const result = await tryStep("软件 H.264", async () => renderVideoSoftwareH264());
+      if (result) return result;
+    }
+    // 4) 最后兜底：WebCodecs 的 AV1 / HEVC，或 MediaRecorder WebM
+    if (window.VideoEncoder && window.VideoFrame && window.Mp4Muxer) {
+      const result = await tryStep("WebCodecs 备用编码", async () => {
+        const r = await renderVideoWebCodecs({ allowNonAvc: true });
+        r.mode = "webcodecs";
+        return r;
+      });
+      if (result) return result;
+    }
+    if (window.MediaRecorder) {
+      try {
+        const r = await renderVideoBlobFallback({ mp4Only: false });
+        r.mode = "fallback";
+        return r;
+      } catch (err) {
+        if (isExportCancelled(err)) throw err;
+        lastError = err;
       }
     }
-    const fallback = await renderVideoBlobFallback();
-    fallback.mode = "fallback";
-    return fallback;
+    throw lastError || new Error("当前设备无法完成视频导出");
   }
 
   async function pickVideoEncoding(width, height, fps, onlyAvc) {
@@ -2757,7 +2798,8 @@
     return null;
   }
 
-  async function renderVideoWebCodecs() {
+  async function renderVideoWebCodecs(options = {}) {
+    const allowNonAvc = options.allowNonAvc !== false;
     const v = state.videoEl;
     if (!v) throw new Error("视频未加载");
     await ensureFontsLoaded();
@@ -2827,15 +2869,15 @@
     let encoding = await pickVideoEncoding(w, h, fps, true);
     if (!encoding) {
       const sourceRatio = h / w;
-      for (let pct = 95; pct >= 50; pct -= 5) {
+      for (let pct = 95; pct >= 25; pct -= 5) {
         const tw = Math.max(2, Math.floor((w * pct / 100) / 2) * 2);
         const th = Math.max(2, Math.floor((tw * sourceRatio) / 2) * 2);
         const found = await pickVideoEncoding(tw, th, fps, true);
         if (found) { w = tw; h = th; encoding = found; break; }
       }
     }
-    if (!encoding) encoding = await pickVideoEncoding(w, h, fps, false);
-    if (!encoding) throw new Error("当前设备不支持视频编码");
+    if (!encoding && allowNonAvc) encoding = await pickVideoEncoding(w, h, fps, false);
+    if (!encoding) throw new Error(allowNonAvc ? "当前设备不支持视频编码" : "H264_NOT_SUPPORTED");
     // The canvas was created at the original output size; if encoding had to
     // scale down, resize it too. Drawing at the smaller size on the larger
     // canvas was the cause of black bars on the right/bottom of exports.
@@ -2938,10 +2980,21 @@
     }
   }
 
-  async function renderVideoBlobFallback() {
+  async function renderVideoBlobFallback(options = {}) {
+    const mp4Only = !!options.mp4Only;
     const v = state.videoEl;
     if (!v) throw new Error("视频未加载");
     if (!window.MediaRecorder) throw new Error("当前浏览器不支持视频录制");
+    const mp4Audio = "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
+    const mp4Video = "video/mp4;codecs=avc1.42E01E";
+    const mp4AudioHigh = "video/mp4;codecs=avc1.4D401F,mp4a.40.2";
+    const webmAudio = "video/webm;codecs=vp9,opus";
+    const webmVideo = "video/webm;codecs=vp9";
+    const probes = mp4Only
+      ? [mp4Audio, mp4AudioHigh, mp4Video, "video/mp4"]
+      : [mp4Audio, mp4AudioHigh, mp4Video, webmAudio, webmVideo, "video/mp4", "video/webm"];
+    const mime = probes.find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || "";
+    if (!mime) throw new Error(mp4Only ? "MP4_NOT_SUPPORTED" : "当前浏览器不支持视频录制");
     await ensureFontsLoaded();
     if (state.brandBadge) {
       await ensureBrandLogoLoaded(deviceBrandInfo(currentDevice()).brand);
@@ -2969,6 +3022,7 @@
     addTier(fit(1920));
     addTier(fit(1280));
     addTier(fit(960));
+    addTier(fit(640));
 
     let lastError = null;
     try {
@@ -2981,12 +3035,6 @@
         const stream = canvas.captureStream(30);
         const videoTrack = stream.getVideoTracks()[0];
         audioTracks.forEach((track) => { try { stream.addTrack(track); } catch (e) {} });
-        const mp4Audio = "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
-        const mp4Video = "video/mp4;codecs=avc1.42E01E";
-        const webmAudio = "video/webm;codecs=vp9,opus";
-        const webmVideo = "video/webm;codecs=vp9";
-        let mime = [mp4Audio, mp4Video, webmAudio, webmVideo, "video/mp4", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
-        if (!mime) continue;
         let rec;
         try {
           rec = new MediaRecorder(stream, {
@@ -3038,7 +3086,7 @@
           renderSource = null;
           v.muted = previousMuted;
           v.loop = previousLoop;
-          return { blob, ext: type === "video/mp4" ? "mp4" : "webm", out: tier, dur, hasAudio: audioTracks.length > 0, mode: "fallback" };
+          return { blob, ext: type === "video/mp4" ? "mp4" : "webm", out: tier, dur, hasAudio: audioTracks.length > 0 };
         }
         lastError = new Error("兼容模式输出过小");
       }
@@ -3050,6 +3098,424 @@
       v.loop = previousLoop;
     }
     throw lastError || new Error("当前设备无法完成视频导出");
+  }
+
+  /* ---------------- 单机抠图：透明底 WebM（VP8 alpha） ---------------- */
+  async function renderVideoBlobTransparent() {
+    const v = state.videoEl;
+    if (!v) throw new Error("视频未加载");
+    if (!window.MediaRecorder) throw new Error("当前浏览器不支持透明视频录制，请改用最新版 Edge / Chrome");
+    const probes = [
+      "video/webm;codecs=vp8,opus",
+      "video/webm;codecs=vp8",
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp9",
+      "video/webm"
+    ];
+    const mime = probes.find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } }) || "";
+    if (!mime) throw new Error("当前浏览器不支持透明 WebM 录制，请改用最新版 Edge / Chrome");
+    await ensureFontsLoaded();
+    if (state.brandBadge) {
+      await ensureBrandLogoLoaded(deviceBrandInfo(currentDevice()).brand);
+    }
+    const base = computeOutput();
+    const dur = Math.max(0.2, (Number(state.videoEnd) || 0) - (Number(state.videoStart) || 0));
+    const previousMuted = v.muted;
+    const previousLoop = v.loop;
+    v.muted = false;
+    v.loop = false;
+    state.videoExporting = true;
+    renderSource = v;
+    const audioTracks = getVideoAudioTracks();
+    const fit = (maxEdge) => {
+      const f = Math.min(1, maxEdge / Math.max(base.w, base.h));
+      return { w: Math.max(2, Math.floor(base.w * f / 2) * 2), h: Math.max(2, Math.floor(base.h * f / 2) * 2) };
+    };
+    const tiers = [];
+    const addTier = (t) => { if (!tiers.some((x) => x.w === t.w && x.h === t.h)) tiers.push(t); };
+    if (Math.max(base.w, base.h) <= 2560) addTier({ w: base.w, h: base.h });
+    addTier(fit(2560));
+    addTier(fit(1920));
+    addTier(fit(1280));
+    addTier(fit(960));
+    addTier(fit(640));
+    let lastError = null;
+    try {
+      for (const tier of tiers) {
+        if (state.cancelExport) throw exportCancelledError();
+        const canvas = document.createElement("canvas");
+        canvas.width = tier.w;
+        canvas.height = tier.h;
+        const ctx = canvas.getContext("2d", { alpha: true });
+        ctx.clearRect(0, 0, tier.w, tier.h);
+        const stream = canvas.captureStream(30);
+        const videoTrack = stream.getVideoTracks()[0];
+        audioTracks.forEach((track) => { try { stream.addTrack(track); } catch (e) {} });
+        let rec;
+        try {
+          rec = new MediaRecorder(stream, {
+            mimeType: mime,
+            videoBitsPerSecond: Math.min(80_000_000, Math.max(10_000_000, Math.round(tier.w * tier.h * 30 * 0.25)))
+          });
+        } catch (e) { lastError = e; continue; }
+        const chunks = [];
+        rec.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
+        const stopped = new Promise((resolve) => { rec.onstop = resolve; });
+        await seekVideo(state.videoStart);
+        try { await v.play(); } catch (e) { lastError = e; }
+        rec.start(200);
+        await new Promise((resolve) => {
+          let done = false;
+          const endAt = state.videoStart + dur;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            if (rec.state !== "inactive") rec.stop();
+            resolve();
+          };
+          const frame = () => {
+            if (done) return;
+            if (state.cancelExport) { finish(); return; }
+            drawComposite(ctx, tier.w, tier.h, state.settings);
+            if (videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
+            setExportProgress("透明视频录制中… " + Math.max(0, Math.min(dur, v.currentTime - state.videoStart)).toFixed(1) + " / " + dur.toFixed(1) + "s");
+            if (v.currentTime >= endAt - 0.015 || v.ended) { finish(); return; }
+            schedule();
+          };
+          const schedule = () => {
+            if (done) return;
+            if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(frame);
+            else requestAnimationFrame(frame);
+          };
+          frame();
+          setTimeout(finish, dur * 1000 + 5000);
+        });
+        await stopped;
+        if (state.cancelExport) throw exportCancelledError();
+        const type = (rec.mimeType || mime).split(";")[0];
+        const blob = new Blob(chunks, { type });
+        if (blob.size > Math.max(8000, dur * 3000)) {
+          v.pause();
+          state.videoExporting = false;
+          renderSource = null;
+          v.muted = previousMuted;
+          v.loop = previousLoop;
+          const fpsOut = 30;
+          return { blob, ext: "webm", out: tier, dur, hasAudio: audioTracks.length > 0, frames: Math.max(1, Math.round(dur * fpsOut)), fps: fpsOut, codec: "vp8", mode: "alpha" };
+        }
+        lastError = new Error("透明视频录制结果过小");
+      }
+    } finally {
+      v.pause();
+      state.videoExporting = false;
+      renderSource = null;
+      v.muted = previousMuted;
+      v.loop = previousLoop;
+    }
+    throw lastError || new Error("当前设备无法完成透明视频导出");
+  }
+
+  /* ---------------- 软件 H.264 兜底（minih264 + mp4-muxer） ---------------- */
+  function parseMp4H264Track(buffer) {
+    try {
+      const view = new DataView(buffer);
+      const typeAt = (p) => String.fromCharCode(view.getUint8(p), view.getUint8(p + 1), view.getUint8(p + 2), view.getUint8(p + 3));
+      const findBox = (start, end, wanted) => {
+        let offset = start;
+        while (offset + 8 <= end) {
+          let size = view.getUint32(offset);
+          const type = typeAt(offset + 4);
+          let header = 8;
+          if (size === 1) {
+            if (offset + 16 > end) break;
+            size = Number(view.getBigUint64(offset + 8));
+            header = 16;
+          } else if (size === 0) size = end - offset;
+          if (size < header || offset + size > end) break;
+          if (type === wanted) return { start: offset + header, end: offset + size };
+          offset += size;
+        }
+        return null;
+      };
+      const moov = findBox(0, view.byteLength, "moov");
+      if (!moov) return null;
+      let videoTrak = null;
+      let offset = moov.start;
+      while (offset + 8 <= moov.end) {
+        let size = view.getUint32(offset);
+        const type = typeAt(offset + 4);
+        let header = 8;
+        if (size === 1) {
+          if (offset + 16 > moov.end) break;
+          size = Number(view.getBigUint64(offset + 8));
+          header = 16;
+        } else if (size === 0) size = moov.end - offset;
+        if (size < header || offset + size > moov.end) break;
+        if (type === "trak") {
+          const trak = { start: offset + header, end: offset + size };
+          const mdia = findBox(trak.start, trak.end, "mdia");
+          if (mdia) {
+            const hdlr = findBox(mdia.start, mdia.end, "hdlr");
+            const handler = hdlr ? typeAt(hdlr.start + 8) : "";
+            const minf = findBox(mdia.start, mdia.end, "minf");
+            const stbl = minf ? findBox(minf.start, minf.end, "stbl") : null;
+            if (handler === "vide" && stbl) { videoTrak = { trak, mdia, stbl }; break; }
+          }
+        }
+        offset += size;
+      }
+      if (!videoTrak) return null;
+      const { mdia, stbl } = videoTrak;
+      const mdhd = findBox(mdia.start, mdia.end, "mdhd");
+      if (!mdhd) return null;
+      const mdhdVersion = view.getUint8(mdhd.start);
+      const timescale = mdhdVersion === 1 ? view.getUint32(mdhd.start + 20) : view.getUint32(mdhd.start + 12);
+      if (!timescale) return null;
+      const stsd = findBox(stbl.start, stbl.end, "stsd");
+      const stts = findBox(stbl.start, stbl.end, "stts");
+      const stsz = findBox(stbl.start, stbl.end, "stsz");
+      const stsc = findBox(stbl.start, stbl.end, "stsc");
+      const stco = findBox(stbl.start, stbl.end, "stco");
+      const co64 = findBox(stbl.start, stbl.end, "co64");
+      if (!stsd || !stts || !stsz || !stsc || (!stco && !co64)) return null;
+      const entry = stsd.start + 8;
+      const sampleEntrySize = view.getUint32(entry);
+      const format = typeAt(entry + 4);
+      if (format !== "avc1" && format !== "avc3") return null;
+      let avcC = null;
+      let p = entry + 86;
+      const entryEnd = Math.min(stsd.end, entry + sampleEntrySize);
+      while (p + 8 <= entryEnd) {
+        const sz = view.getUint32(p);
+        const t = typeAt(p + 4);
+        if (sz < 8 || p + sz > entryEnd) break;
+        if (t === "avcC") { avcC = new Uint8Array(buffer.slice(p + 8, p + sz)); break; }
+        p += sz;
+      }
+      if (!avcC || avcC.length < 7) return null;
+      const sttsCount = view.getUint32(stts.start + 4);
+      if (!sttsCount || sttsCount > 200000) return null;
+      const durations = [];
+      for (let i = 0; i < sttsCount; i += 1) {
+        const q = stts.start + 8 + i * 8;
+        if (q + 8 > stts.end) break;
+        const n = view.getUint32(q);
+        const d = view.getUint32(q + 4);
+        for (let j = 0; j < n && durations.length < 1000000; j += 1) durations.push(d);
+      }
+      const sampleCount = Math.min(view.getUint32(stsz.start + 8), durations.length);
+      if (!sampleCount) return null;
+      const fixedSize = view.getUint32(stsz.start + 4);
+      const sizes = new Array(sampleCount);
+      for (let i = 0; i < sampleCount; i += 1) sizes[i] = fixedSize || view.getUint32(stsz.start + 12 + i * 4);
+      const chunkCount = view.getUint32((stco || co64).start + 4);
+      const chunkOffsets = new Array(chunkCount);
+      for (let i = 0; i < chunkCount; i += 1) chunkOffsets[i] = stco ? view.getUint32(stco.start + 8 + i * 4) : Number(view.getBigUint64(co64.start + 8 + i * 8));
+      const stscCount = view.getUint32(stsc.start + 4);
+      const stscEntries = [];
+      for (let i = 0; i < stscCount; i += 1) {
+        const q = stsc.start + 8 + i * 12;
+        if (q + 12 > stsc.end) break;
+        stscEntries.push({ firstChunk: view.getUint32(q), samplesPerChunk: view.getUint32(q + 4) });
+      }
+      if (!stscEntries.length) return null;
+      const samples = [];
+      let sampleIndex = 0;
+      let ticks = 0;
+      for (let chunk = 1; chunk <= chunkCount && sampleIndex < sampleCount; chunk += 1) {
+        let perChunk = stscEntries[0].samplesPerChunk;
+        for (const e of stscEntries) { if (e.firstChunk <= chunk) perChunk = e.samplesPerChunk; else break; }
+        let pos = chunkOffsets[chunk - 1];
+        for (let j = 0; j < perChunk && sampleIndex < sampleCount; j += 1) {
+          const size = sizes[sampleIndex];
+          const durTicks = durations[sampleIndex] || 1;
+          if (size && pos + size <= view.byteLength) {
+            const data = new Uint8Array(buffer, pos, size);
+            let key = false;
+            if (size >= 5) {
+              const nalLen = ((data[0] << 24) | (data[1] << 16) | (data[2] << 8) | data[3]) >>> 0;
+              if (nalLen > 0 && 4 + nalLen <= size && (data[4] & 0x1f) === 5) key = true;
+            }
+            samples.push({
+              data,
+              key,
+              timestamp: Math.round((ticks / timescale) * 1e6),
+              duration: Math.max(1, Math.round((durTicks / timescale) * 1e6))
+            });
+          }
+          ticks += durTicks;
+          pos += size;
+          sampleIndex += 1;
+        }
+      }
+      if (!samples.length) return null;
+      return { avcC, samples, timescale };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function renderVideoSoftwareH264() {
+    const hme = window.HME;
+    const v = state.videoEl;
+    if (!v) throw new Error("视频未加载");
+    if (!hme || typeof hme.createH264MP4Encoder !== "function") throw new Error("软件 H.264 编码器不可用");
+    if (!window.Mp4Muxer) throw new Error("MP4 封装组件不可用");
+    await ensureFontsLoaded();
+    if (state.brandBadge) {
+      await ensureBrandLogoLoaded(deviceBrandInfo(currentDevice()).brand);
+    }
+    const out = computeOutput();
+    let w = Math.max(2, Math.round(out.w));
+    let h = Math.max(2, Math.round(out.h));
+    // 软件编码较慢：兜底时把最长边限制在 1920，保证可用性
+    const maxEdge = 1920;
+    if (Math.max(w, h) > maxEdge) {
+      const f = maxEdge / Math.max(w, h);
+      w = Math.max(2, Math.floor((w * f) / 2) * 2);
+      h = Math.max(2, Math.floor((h * f) / 2) * 2);
+    }
+    if (w % 2) w -= 1;
+    if (h % 2) h -= 1;
+    const duration = Math.max(0.2, (Number(state.videoEnd) || 0) - (Number(state.videoStart) || 0));
+    const fps = Math.max(12, Math.min(60, Math.round(state.videoFps || 30)));
+    const totalFrames = Math.max(1, Math.round(duration * fps));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const previousMuted = v.muted;
+    const previousLoop = v.loop;
+    v.pause();
+    v.loop = false;
+    v.muted = true;
+    state.videoExporting = true;
+    renderSource = v;
+    let encoder = null;
+    let audioCtx = null;
+    let audioEncoder = null;
+    try {
+      let audioRaw = null;
+      let audioBuffer = null;
+      let audioSupported = false;
+      if (window.AudioEncoder && window.AudioData && state.objectUrl) {
+        try {
+          const source = state.objectUrl;
+          const data = await fetch(source).then((r) => r.arrayBuffer());
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+          audioBuffer = await audioCtx.decodeAudioData(data.slice(0));
+          if (audioBuffer && audioBuffer.numberOfChannels > 0) {
+            const support = await AudioEncoder.isConfigSupported({
+              codec: "mp4a.40.2", sampleRate: 48000,
+              numberOfChannels: Math.min(2, audioBuffer.numberOfChannels), bitrate: 160_000
+            });
+            audioSupported = !!support.supported;
+            if (!audioSupported) audioBuffer = null;
+          } else {
+            audioBuffer = null;
+          }
+        } catch (e) { audioBuffer = null; audioSupported = false; }
+      }
+      if (!audioSupported) audioRaw = await extractMp4AacAudio(state.videoFile, state.videoStart, state.videoStart + duration);
+      const outputAudioChannels = audioSupported ? Math.min(2, audioBuffer.numberOfChannels) : (audioRaw ? audioRaw.channels : 0);
+      const muxerOptions = {
+        target: new Mp4Muxer.ArrayBufferTarget(),
+        video: { codec: "avc", width: w, height: h, frameRate: fps },
+        fastStart: "in-memory"
+      };
+      if (audioSupported) muxerOptions.audio = { codec: "aac", sampleRate: 48000, numberOfChannels: outputAudioChannels };
+      else if (audioRaw) muxerOptions.audio = { codec: "aac", sampleRate: audioRaw.sampleRate, numberOfChannels: audioRaw.channels };
+      const muxer = new Mp4Muxer.Muxer(muxerOptions);
+
+      encoder = await hme.createH264MP4Encoder();
+      encoder.width = w;
+      encoder.height = h;
+      encoder.frameRate = fps;
+      encoder.speed = 8;
+      encoder.quantizationParameter = 26;
+      encoder.groupOfPictures = Math.max(1, Math.round(fps * 2));
+      encoder.kbps = 0;
+      encoder.initialize();
+      for (let i = 0; i < totalFrames; i += 1) {
+        if (state.cancelExport) throw exportCancelledError();
+        await seekVideo(state.videoStart + i / fps);
+        drawComposite(ctx, w, h, state.settings);
+        const frameData = ctx.getImageData(0, 0, w, h).data;
+        encoder.addFrameRgba(frameData);
+        if (i % 2 === 0) {
+          setExportProgress("软件 H.264 编码 " + (i + 1) + " / " + totalFrames);
+          await nextTick();
+        }
+      }
+      setExportProgress("正在封装 H.264 MP4…");
+      await nextTick();
+      encoder.finalize();
+      const hmeBytes = encoder.FS.readFile(encoder.outputFilename);
+      const hmeCopy = new Uint8Array(hmeBytes.length);
+      hmeCopy.set(hmeBytes);
+      try { encoder.delete(); } catch (e) {}
+      encoder = null;
+      const parsed = parseMp4H264Track(hmeCopy.buffer);
+      if (!parsed || !parsed.samples.length) throw new Error("软件 H.264 输出解析失败");
+      const avcC = parsed.avcC;
+      const hex2 = (n) => n.toString(16).padStart(2, "0");
+      const codecStr = "avc1." + hex2(avcC[1]) + hex2(avcC[2]) + hex2(avcC[3]);
+      const description = avcC.buffer.slice(avcC.byteOffset, avcC.byteOffset + avcC.byteLength);
+      const meta = { decoderConfig: { codec: codecStr, description } };
+      parsed.samples.forEach((sample, idx) => {
+        muxer.addVideoChunkRaw(sample.data, sample.key ? "key" : "delta", sample.timestamp, sample.duration, idx === 0 ? meta : undefined);
+      });
+      let encodeError = null;
+      if (audioSupported && audioBuffer) {
+        audioEncoder = new AudioEncoder({
+          output: (chunk, metaA) => { try { muxer.addAudioChunk(chunk, metaA); } catch (e) { encodeError = e; } },
+          error: (e) => { encodeError = e; }
+        });
+        await audioEncoder.configure({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: outputAudioChannels, bitrate: 160_000 });
+        const totalSamples = Math.round(duration * 48000);
+        const startSample = Math.round(state.videoStart * audioBuffer.sampleRate);
+        const chunkSamples = 1024;
+        for (let offset = 0; offset < totalSamples; offset += chunkSamples) {
+          if (state.cancelExport) throw exportCancelledError();
+          const count = Math.min(chunkSamples, totalSamples - offset);
+          const data = new Float32Array(count * outputAudioChannels);
+          for (let c = 0; c < outputAudioChannels; c += 1) {
+            const channel = audioBuffer.getChannelData(Math.min(c, audioBuffer.numberOfChannels - 1));
+            for (let j = 0; j < count; j += 1) {
+              const si = startSample + offset + j;
+              data[j * outputAudioChannels + c] = si < channel.length ? channel[si] : 0;
+            }
+          }
+          const audioData = new AudioData({
+            format: "f32", sampleRate: 48000, numberOfFrames: count,
+            numberOfChannels: outputAudioChannels,
+            timestamp: Math.round((offset / 48000) * 1e6), data
+          });
+          audioEncoder.encode(audioData);
+          audioData.close();
+        }
+        await audioEncoder.flush();
+        audioEncoder.close();
+        audioEncoder = null;
+      } else if (audioRaw) {
+        for (const sample of audioRaw.samples) {
+          try { muxer.addAudioChunkRaw(sample.data, "key", Math.round(sample.timestamp * 1e6), Math.round(sample.duration * 1e6)); } catch (e) { encodeError = e; }
+        }
+      }
+      if (state.cancelExport) throw exportCancelledError();
+      if (encodeError) throw encodeError;
+      muxer.finalize();
+      const blob = new Blob([muxer.target.buffer], { type: "video/mp4" });
+      return { blob, ext: "mp4", out: { w, h }, dur: duration, hasAudio: audioSupported || !!audioRaw, frames: parsed.samples.length, codec: "avc", fps, mode: "software" };
+    } finally {
+      try { if (encoder && typeof encoder.delete === "function") encoder.delete(); } catch (e) {}
+      try { if (audioEncoder && audioEncoder.state !== "closed") audioEncoder.close(); } catch (e) {}
+      if (audioCtx) { try { audioCtx.close().catch(() => {}); } catch (e) {} }
+      v.muted = previousMuted;
+      v.loop = previousLoop;
+      state.videoExporting = false;
+      renderSource = null;
+    }
   }
 
   function parseTiff(view, base) {
@@ -3111,8 +3577,8 @@
     return tags;
   }
 
-  async function readExif(file) {
-    if (!file || (!/jpe?g$/i.test(file.name || "") && !/jpeg/i.test(file.type || ""))) return null;
+  async function readExif(file, force = false) {
+    if (!file || (!force && !/jpe?g$/i.test(file.name || "") && !/jpeg/i.test(file.type || ""))) return null;
     try {
       const buffer = await file.arrayBuffer();
       const view = new DataView(buffer);
@@ -3933,6 +4399,109 @@
     });
   }
 
+  async function readFileHead(file, length = 128) {
+    try {
+      const slice = file.slice(0, length);
+      if (slice.arrayBuffer) return new Uint8Array(await slice.arrayBuffer());
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result || []));
+        reader.onerror = () => resolve(new Uint8Array(0));
+        reader.readAsArrayBuffer(slice);
+      });
+    } catch (e) { return new Uint8Array(0); }
+  }
+
+  // 以文件头魔数为准识别图片容器：扩展名被改错（例如 WebP 改名 .heic）也能正确走浏览器原生解码
+  function sniffImageContainer(head) {
+    if (!head || head.length < 4) return "unknown";
+    const ascii = (s, e) => {
+      let out = "";
+      for (let i = s; i < e && i < head.length; i++) out += String.fromCharCode(head[i]);
+      return out;
+    };
+    if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return "jpeg";
+    if (head[0] === 0x89 && ascii(1, 4) === "PNG") return "png";
+    if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+    if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") return "gif";
+    if (ascii(0, 2) === "BM") return "bmp";
+    if (head.length >= 12 && ascii(4, 8) === "ftyp") {
+      const boxSize = ((head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3]) >>> 0;
+      const end = Math.min(head.length, boxSize >= 16 ? boxSize : head.length);
+      const brands = [ascii(8, 12)];
+      for (let p = 16; p + 4 <= end; p += 4) brands.push(ascii(p, p + 4));
+      if (brands.some((b) => b === "avif" || b === "avis")) return "avif";
+      if (brands.some((b) => /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1)$/.test(b))) return "heif";
+    }
+    return "unknown";
+  }
+
+  const IMAGE_CONTAINER_MIME = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", bmp: "image/bmp", avif: "image/avif", heif: "image/heic" };
+
+  let heifModulePromise = null;
+  async function decodeHeifFile(file) {
+    const factory = window.libheif;
+    if (typeof factory !== "function") throw new Error("HEIC 解码组件未加载");
+    if (!heifModulePromise) heifModulePromise = factory();
+    const libheif = await heifModulePromise;
+    const buffer = await file.arrayBuffer();
+    const decoder = new libheif.HeifDecoder();
+    const images = decoder.decode(new Uint8Array(buffer));
+    if (!images || !images.length) throw new Error("HEIC 中没有可解码的图像");
+    const image = images.find((im) => { try { return typeof im.is_primary === "function" && im.is_primary(); } catch (e) { return false; } }) || images[0];
+    const cleanup = () => {
+      images.forEach((im) => { try { if (im && typeof im.free === "function") im.free(); } catch (e) {} });
+    };
+    try {
+      const width = image.get_width();
+      const height = image.get_height();
+      if (!width || !height) throw new Error("HEIC 图像尺寸无效");
+      const MAX_SIDE = 12000;
+      const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+      const outW = Math.max(1, Math.round(width * scale));
+      const outH = Math.max(1, Math.round(height * scale));
+      // libheif 的 display() 总是按原始尺寸输出 RGBA；先按原尺寸接收，再缩到目标画布
+      const srcCanvas = document.createElement("canvas");
+      srcCanvas.width = width;
+      srcCanvas.height = height;
+      const srcCtx = srcCanvas.getContext("2d");
+      if (!srcCtx) throw new Error("无法创建画布");
+      const imageData = srcCtx.createImageData(width, height);
+      await new Promise((resolve, reject) => {
+        image.display(imageData, (displayData) => {
+          if (!displayData) { reject(new Error("HEIC 解码失败")); return; }
+          resolve();
+        });
+      });
+      srcCtx.putImageData(imageData, 0, 0);
+      let canvas = srcCanvas;
+      if (scale < 1) {
+        canvas = document.createElement("canvas");
+        canvas.width = outW;
+        canvas.height = outH;
+        const dstCtx = canvas.getContext("2d");
+        if (!dstCtx) throw new Error("无法创建画布");
+        dstCtx.imageSmoothingEnabled = true;
+        dstCtx.imageSmoothingQuality = "high";
+        dstCtx.drawImage(srcCanvas, 0, 0, outW, outH);
+      }
+      const blob = await new Promise((resolve) => {
+        try { canvas.toBlob((b) => resolve(b || null), "image/jpeg", 0.95); } catch (e) { resolve(null); }
+      });
+      if (!blob) throw new Error("HEIC 转换失败");
+      const url = URL.createObjectURL(blob);
+      try {
+        const img = await loadImage(url);
+        return { img, url, width: outW, height: outH };
+      } catch (e) {
+        URL.revokeObjectURL(url);
+        throw e;
+      }
+    } finally {
+      cleanup();
+    }
+  }
+
   function isVideoFile(file) {
     if (!file) return false;
     if (file.type && file.type.startsWith("video/")) return true;
@@ -3985,8 +4554,28 @@
     els.fieldError.hidden = true;
     if (!file) return;
 
-    if (/\.(heic|heif)$/i.test(file.name) || file.type === "image/heic" || file.type === "image/heif") {
-      showFileError("浏览器无法解码 HEIC / HEIF。请在相册中导出为 JPG，或上传 Live Photo 的静态图。");
+    const head = await readFileHead(file, 128);
+    const container = sniffImageContainer(head);
+    const nameHeic = /\.(heic|heif)$/i.test(file.name || "");
+    const mimeHeic = /^image\/hei[cf]/i.test(file.type || "");
+    const knownImageContainer = container === "jpeg" || container === "png" || container === "webp" || container === "gif" || container === "bmp" || container === "avif";
+    const isHeif = container === "heif" || ((nameHeic || mimeHeic) && !knownImageContainer);
+
+    if (isHeif) {
+      showToast("正在本机解码 HEIC / HEIF…");
+      try {
+        const decoded = await decodeHeifFile(file);
+        await useImage(decoded.img, {
+          name: file.name || "photo.heic",
+          exif: null,
+          bytes: file.size,
+          isDemo: false,
+          objectUrl: decoded.url
+        });
+        showToast("HEIC / HEIF 已在本机解码 · " + numberFmt.format(decoded.width) + " × " + numberFmt.format(decoded.height));
+      } catch (err) {
+        showFileError("HEIC / HEIF 解析失败。请确认文件未损坏，或换一张原图再试。");
+      }
       return;
     }
 
@@ -4000,15 +4589,21 @@
       return;
     }
 
-    const isImage = file.type ? file.type.startsWith("image/") : /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(file.name);
+    let sourceFile = file;
+    const normalizedMime = IMAGE_CONTAINER_MIME[container];
+    if (normalizedMime && normalizedMime !== "image/heic" && file.type !== normalizedMime && (/hei[cf]/i.test(file.type || "") || nameHeic)) {
+      try { sourceFile = new File([file], file.name || "photo", { type: normalizedMime }); } catch (e) { sourceFile = file; }
+    }
+    const declaredImage = file.type ? file.type.startsWith("image/") : false;
+    const isImage = !!normalizedMime || declaredImage || /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(file.name || "");
     if (!isImage) {
-      showFileError("这不是图片或视频文件。请选择图片（JPG / PNG / WebP / AVIF / GIF）或视频（MP4 / MOV / WebM）。");
+      showFileError("这不是图片或视频文件。请选择图片（JPG / PNG / WebP / AVIF / GIF / HEIC）或视频（MP4 / MOV / WebM）。");
       return;
     }
 
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(sourceFile);
     try {
-      const exif = await readExif(file);
+      const exif = await readExif(sourceFile, container === "jpeg");
       const img = await loadImage(url);
       await useImage(img, {
         name: file.name || "photo",
@@ -4017,8 +4612,8 @@
         isDemo: false,
         objectUrl: url
       });
-      if (/\.gif$/i.test(file.name) || file.type === "image/gif") {
-        state.gifFile = file;
+      if (normalizedMime === "image/gif" || /\.gif$/i.test(file.name || "") || sourceFile.type === "image/gif" || file.type === "image/gif") {
+        state.gifFile = sourceFile;
         updateExportMeta();
         window.setTimeout(() => showToast("动图已放入 · 可以出静态成片，也可以出带边框的 GIF"), 500);
       }
@@ -5500,7 +6095,7 @@
     split: { label: "分栏原版", desc: "相机 + 照片左右分栏" },
     splitRot: { label: "分栏旋转", desc: "相机顺时针 90°" },
     blurFull: { label: "模糊全屏", desc: "模糊背景 + 清晰屏幕" },
-    cutout: { label: "单机抠图", desc: "透明底 · 仅相机" },
+    cutout: { label: "单机抠图", desc: "透明底 · 照片/动图/视频" },
     instaxMini: { label: "拍立得 Mini", desc: "Instax Mini 白边相纸" },
     instaxWide: { label: "拍立得 Wide", desc: "Instax Wide 宽幅相纸" },
     stack: { label: "上下拼", desc: "机身上半 · 整张照片在下" },
@@ -5639,7 +6234,7 @@
     ctx.restore();
   }
 
-  // 单机抠图：只画一台设备（含屏幕照片），背景透明，导出 PNG 可直接贴到任意底图
+  // 单机抠图：只画一台设备（含屏幕画面），背景透明；静态导出透明 PNG，动图导出透明 GIF，视频导出透明 WebM
   function drawCutoutComposite(ctx, W, H, s) {
     const img = previewSource();
     if (!img) return;
@@ -6818,10 +7413,6 @@
       btn.appendChild(desc);
       btn.addEventListener("click", () => {
         state.settings.layout = item.id;
-        if (item.id === "cutout" && state.outKind !== "photo") {
-          state.outKind = "photo";
-          showToast("单机抠图使用透明底，已切换为静态照片导出。");
-        }
         renderLayoutGrid();
         schedulePreview();
         updateExportMeta();
@@ -7054,21 +7645,30 @@
     $$("[data-out]").forEach((btn) => {
       const out = btn.dataset.out;
       const supported = outKindAvailable(out);
-      const ok = !!state.img && supported && !(cutoutLayout && out !== "photo");
+      const ok = !!state.img && supported;
       btn.disabled = !ok;
-      btn.title = ok ? "" : (cutoutLayout && supported ? "单机抠图仅支持导出 PNG 静态照片" : (out === "video" ? "先放入一段视频" : "先放入视频或动图"));
+      btn.title = ok ? "" : (out === "video" ? "先放入一段视频" : "先放入视频或动图");
       btn.classList.toggle("is-active", out === kind);
       if (!ok) btn.classList.remove("is-active");
     });
     if (els.gifHint) {
-      els.gifHint.textContent = state.isVideo
-        ? "把所选视频片段套上边框再出成 GIF，可无限循环播放。"
-        : "把动图套上边框再出成 GIF，可无限循环播放。";
+      const subject = state.isVideo ? "把所选视频片段套上边框再出成" : "把动图套上边框再出成";
+      els.gifHint.textContent = (cutoutLayout ? "透明底单机抠图：" : "") + subject + (cutoutLayout ? "透明 GIF" : " GIF") + "，可无限循环播放。";
+    }
+    const videoHint = document.getElementById("videoHint");
+    if (videoHint) {
+      videoHint.textContent = cutoutLayout
+        ? "单机抠图透明底视频会输出为 WebM（VP8 透明通道），保留原声；MP4 容器不支持透明背景，因此不使用 MP4。"
+        : "按所选片段逐帧合成导出（默认整段、不限时长），保留原声；优先使用 H.264 MP4，环境不支持时自动切换兼容模式。";
     }
     if (els.outKindHint) {
       let hint = "";
       if (state.img) {
-        if (cutoutLayout) hint = "当前为单机抠图（透明底）：仅支持导出 PNG 静态照片；改用其他排版后可导出动图或视频。";
+        if (cutoutLayout) {
+          if (state.isVideo) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片、透明 GIF 动图或透明 WebM 视频。";
+          else if (state.gifFile) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片或透明 GIF 动图；放入视频后可导出透明 WebM。";
+          else hint = "当前为单机抠图（透明底）：照片导出透明 PNG；放入视频或动图后可导出透明 GIF / 透明 WebM 视频。";
+        }
         else if (state.isVideo) hint = "当前素材是视频：可导出视频、动图，或当前画面的静态照片。";
         else if (state.gifFile) hint = "当前素材是动图：可导出 GIF 动图或静态照片。";
         else hint = "当前素材是静态照片：可导出照片；放入视频或动图后可选动图 / 视频。";
@@ -7080,10 +7680,6 @@
 
   function setOutKind(kind) {
     if (!outKindAvailable(kind)) return;
-    if (kind !== "photo" && effectiveLayout() === "cutout") {
-      showToast("单机抠图是透明底，仅支持导出 PNG 静态照片。请先换一个排版模板。", true);
-      return;
-    }
     state.outKind = kind;
     updateExportMeta();
   }
@@ -7126,7 +7722,7 @@
     state.exportHeight = out.h;
     let kind = state.outKind || "photo";
     const isCutout = effectiveLayout() === "cutout";
-    if (!outKindAvailable(kind) || (isCutout && kind !== "photo")) {
+    if (!outKindAvailable(kind)) {
       kind = "photo";
       state.outKind = kind;
     }
@@ -7150,7 +7746,11 @@
     const freeLeft = Number(authUser && authUser.free_exports_remaining || 0);
     const freeAvailable = PAID_ENABLED && !IS_PRO && freeLeft > 0;
     const locked = PAID_ENABLED && !IS_PRO && !freeAvailable;
-    const kindLabel = kind === "gif" ? "导出动图" : kind === "video" ? "导出视频 MP4" : (isPng ? "导出 PNG" : "导出 JPEG");
+    const kindLabel = kind === "gif"
+      ? (isCutout ? "导出透明 GIF" : "导出动图")
+      : kind === "video"
+        ? (isCutout ? "导出透明 WebM" : "导出视频 MP4")
+        : (isPng ? "导出 PNG" : "导出 JPEG");
     const actionLabel = freeAvailable ? "免费导出（剩 " + freeLeft + " 次）" : (locked ? "解锁后导出" : kindLabel);
     els.exportLabel.textContent = actionLabel;
     els.exportSize.textContent = kind === "gif"
@@ -7168,7 +7768,11 @@
       : cardMeta
         ? ((LAYOUT_META[layoutNowMeta] || LAYOUT_META.stack).label + " " + (cardMeta >= 1 ? "4:3" : "4:5"))
         : (isCutout ? "透明底" : (state.ratio === "auto" ? "原图比例" : state.ratio));
-    els.bottomBadge.textContent = kind === "video" ? "视频成片" : "画面 " + ratioText;
+    els.bottomBadge.textContent = kind === "video"
+      ? (isCutout ? "透明视频成片" : "视频成片")
+      : kind === "gif"
+        ? (isCutout ? "透明动图成片" : "动图成片")
+        : "画面 " + ratioText;
     const stageEl = document.querySelector(".stage");
     if (stageEl) stageEl.classList.toggle("is-cutout", isCutout);
 
@@ -7187,12 +7791,15 @@
       const frames = estimateGifFrames();
       els.qualityNote.textContent = "动图按 " + state.gifFps + " fps 输出" + (frames ? "，约 " + frames + " 帧" : "") +
         "（单张最多 240 帧）；GIF 只支持 256 色，照片会有一点色阶，适合发朋友圈和聊天。" +
+        (isCutout ? " 单机抠图会保留透明通道（1-bit 透明，边缘为硬边）；调色板预留 255 色 + 1 个透明色。" : "") +
         (state.isVideo ? " 时长跟随所选片段。" : " 时长跟随所选时长。");
       els.qualityNote.style.color = "";
       return;
     }
     if (kind === "video") {
-      els.qualityNote.textContent = "视频按所选片段逐帧合成导出（时长不限，默认整段），保留原声；优先使用 H.264 MP4，环境不支持时自动切换兼容模式。";
+      els.qualityNote.textContent = isCutout
+        ? "单机抠图会录制为透明底 WebM 视频（VP8 透明通道，保留原声，不限时长）；MP4 不支持透明背景，因此单机抠图不使用 MP4。"
+        : "视频按所选片段逐帧合成导出（时长不限，默认整段），保留原声；优先使用 H.264 MP4，若浏览器不支持则自动尝试兼容 H.264 软件编码或 MediaRecorder 兜底。";
       els.qualityNote.style.color = "";
       return;
     }
@@ -7586,12 +8193,20 @@
       const aspect = dev.type === "phone" ? (dev.aspect || 0.46) : (dev.bodyAspect || 1);
       const sectionPortrait = dev.type !== "phone" && isPortraitPhoto();
       const ratio = sectionPortrait ? 1 / aspect : aspect;
+      if (state.isVideo) {
+        const vLimit = Number(state.videoWidth) || 0;
+        if (vLimit > 0 && w > vLimit) w = vLimit;
+      }
       let h = Math.max(2, Math.round(w / ratio));
       if (w > MAX_EXPORT_DIM || h > MAX_EXPORT_DIM || w * h > MAX_EXPORT_PIXELS) {
         const f = Math.min(MAX_EXPORT_DIM / w, MAX_EXPORT_DIM / h, Math.sqrt(MAX_EXPORT_PIXELS / (w * h)));
         w = Math.max(2, Math.floor(w * f));
         h = Math.max(2, Math.round(w / ratio));
         capped = true;
+      }
+      if (state.isVideo) {
+        w = Math.max(2, w - (w % 2));
+        h = Math.max(2, h - (h % 2));
       }
       return { w, h, capped };
     }
@@ -8305,7 +8920,9 @@
           showToast("视频已生成，选择「存储到照片」即可保存。");
           return;
         }
-        showToast("已导出 " + result.ext.toUpperCase() + " · " + numberFmt.format(result.out.w) + " × " + numberFmt.format(result.out.h) + " · " + result.dur.toFixed(1) + "s · " + formatBytes(result.blob.size) + (result.hasAudio ? " · 含音频" : "") + (result.mode === "fallback" ? " · 兼容模式" : (result.frames ? " · " + result.frames + "帧/" + result.fps + "fps" : "") + (result.codec ? " · " + ({avc: "H.264", av1: "AV1", hevc: "HEVC"}[result.codec] || result.codec) : "")));
+        const codecLabel = { avc: "H.264", av1: "AV1", hevc: "HEVC", vp8: "VP8", vp9: "VP9" }[result.codec] || result.codec || "";
+        const modeTag = result.mode === "software" ? " · 软件 H.264" : result.mode === "alpha" ? " · 透明底" : result.mode === "fallback" ? " · 兼容模式" : "";
+        showToast("已导出 " + result.ext.toUpperCase() + " · " + numberFmt.format(result.out.w) + " × " + numberFmt.format(result.out.h) + " · " + result.dur.toFixed(1) + "s · " + formatBytes(result.blob.size) + (result.hasAudio ? " · 含音频" : "") + modeTag + (result.frames ? " · " + result.frames + "帧/" + result.fps + "fps" : "") + (codecLabel ? " · " + codecLabel : ""));
         return;
       }
       renderSource = state.img;
@@ -8555,8 +9172,11 @@
     return out;
   }
 
-  function gifFrame(w, h, indices, delayCs) {
-    const out = [0x21, 0xf9, 0x04, 0x04, delayCs & 255, (delayCs >> 8) & 255, 0x00, 0x00];
+  function gifFrame(w, h, indices, delayCs, transparent) {
+    // 透明 GIF：使用 disposal=2（每帧后恢复背景）+ 透明色索引 255，避免上一帧残留
+    const packed = transparent ? 0x09 : 0x04;
+    const transIndex = transparent ? 0xff : 0x00;
+    const out = [0x21, 0xf9, 0x04, packed, delayCs & 255, (delayCs >> 8) & 255, transIndex, 0x00];
     out.push(0x2c, 0x00, 0x00, 0x00, 0x00, w & 255, (w >> 8) & 255, h & 255, (h >> 8) & 255, 0x00);
     out.push(8);
     const body = lzwEncode(indices, 8);
@@ -8564,14 +9184,16 @@
     return out;
   }
 
-  function buildGifPalette(rgba, maxColors) {
+  function buildGifPalette(rgba, maxColors, skipTransparent = false) {
     const total = Math.floor(rgba.length / 4);
     const step = Math.max(1, Math.floor(total / 20000));
     const samples = [];
     for (let i = 0; i < total; i += step) {
       const j = i * 4;
+      if (skipTransparent && rgba[j + 3] < 128) continue;
       samples.push([rgba[j], rgba[j + 1], rgba[j + 2]]);
     }
+    if (!samples.length) samples.push([0, 0, 0]);
     let boxes = [samples];
     while (boxes.length < maxColors) {
       let bestIdx = -1;
@@ -8640,11 +9262,15 @@
     };
   }
 
-  function indexPixels(rgba, map) {
+  function indexPixels(rgba, map, transparent = false) {
     const n = Math.floor(rgba.length / 4);
     const out = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const j = i * 4;
+      if (transparent && rgba[j + 3] < 128) {
+        out[i] = 255;
+        continue;
+      }
       out[i] = map(rgba[j], rgba[j + 1], rgba[j + 2]);
     }
     return out;
@@ -8679,15 +9305,16 @@
       const indicesFrames = [];
       let palette = null;
       let mapper = null;
+      const transparent = effectiveLayout() === "cutout";
 
       const pushFrame = () => {
         const data = ctx.getImageData(0, 0, W, H).data;
         if (!mapper) {
-          const p = buildGifPalette(data, 256);
+          const p = buildGifPalette(data, transparent ? 255 : 256, transparent);
           palette = p.palette;
           mapper = makeGifMapper(palette, p.size);
         }
-        indicesFrames.push(indexPixels(data, mapper));
+        indicesFrames.push(indexPixels(data, mapper, transparent));
         framesDone += 1;
       };
 
@@ -8772,7 +9399,7 @@
       const head = gifHeader(W, H, palette);
       const chunks = [new Uint8Array(head)];
       for (let i = 0; i < indicesFrames.length; i++) {
-        chunks.push(new Uint8Array(gifFrame(W, H, indicesFrames[i], delay)));
+        chunks.push(new Uint8Array(gifFrame(W, H, indicesFrames[i], delay, transparent)));
         if (i % 20 === 0) await nextTick();
       }
       chunks.push(new Uint8Array([0x3b]));
@@ -8781,7 +9408,7 @@
       if (saved === "fallback") {
         showToast("动图已生成，长按图片选择「保存图片」即可。");
       } else if (saved !== "cancelled") {
-        showToast("已导出 GIF · " + W + " × " + H + " · " + indicesFrames.length + " 帧 · " + formatBytes(blob.size));
+        showToast("已导出" + (transparent ? "透明 " : " ") + "GIF · " + W + " × " + H + " · " + indicesFrames.length + " 帧 · " + formatBytes(blob.size));
       }
     } catch (err) {
       if (gate.free) await refundFreeExport();

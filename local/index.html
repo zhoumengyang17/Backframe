@@ -176,12 +176,12 @@
       <p class="section-desc">放入照片或视频；选好画幅、裁切范围，或截取片段。</p>
 
       <label class="dropzone" id="dropzone" for="fileInput" role="button" tabindex="0">
-        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/*,video/mp4,video/quicktime,video/webm" hidden>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,image/*,video/mp4,video/quicktime,video/webm" hidden>
         <span class="dz-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
         </span>
         <span class="dz-title">拖入照片或视频，或点击选择</span>
-        <span class="dz-sub">图片、Live 静态图、动图、视频都可以（JPG · PNG · WebP · AVIF · GIF · MP4 · MOV · WebM）</span>
+        <span class="dz-sub">图片、Live 静态图、动图、视频都可以（JPG · PNG · WebP · AVIF · HEIC / HEIF · GIF · MP4 · MOV · WebM）</span>
       </label>
 
       <div class="file-chip" id="fileChip" hidden>
@@ -895,7 +895,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
           </div>
         </div>
-        <p class="text-hint">按所选片段逐帧合成导出（默认整段、不限时长），保留原声；优先使用 H.264 MP4，环境不支持时自动切换兼容模式。</p>
+        <p class="text-hint" id="videoHint">按所选片段逐帧合成导出（默认整段、不限时长），保留原声；优先使用 H.264 MP4，若浏览器不支持则自动尝试兼容 H.264 软件编码或 MediaRecorder 兜底。</p>
       </div>
 
       <button class="export-btn" id="exportBtn" type="button">
@@ -1041,7 +1041,7 @@
     <li>
       <span class="guide-no">01</span>
       <h3>放入照片或视频</h3>
-      <p>拖入、点击选择，或按 Ctrl+V 粘贴。JPG / PNG / WebP / AVIF / GIF 都可以，MP4 / MOV / WebM 视频也能直接放进相机屏幕；竖图自动切到 3:4，也可手动改比例。</p>
+      <p>拖入、点击选择，或按 Ctrl+V 粘贴。JPG / PNG / WebP / AVIF / HEIC / HEIF / GIF 都可以（HEIC / HEIF 在本机直接解码），MP4 / MOV / WebM 视频也能直接放进相机屏幕；竖图自动切到 3:4，也可手动改比例。</p>
     </li>
     <li>
       <span class="guide-no">02</span>
@@ -1061,7 +1061,7 @@
     <li>
       <span class="guide-no">05</span>
       <h3>导出成片</h3>
-      <p>静态成片支持 JPEG 或 PNG 无损，也可导出 GIF 动图与 MP4 视频；尺寸可选原图宽度或指定宽度；Ctrl+Enter 也能直接导出。</p>
+      <p>静态成片支持 JPEG 或 PNG 无损，也可导出 GIF 动图与 MP4 视频；单机抠图支持透明 PNG、透明 GIF 与透明 WebM 视频；尺寸可选原图宽度或指定宽度；Ctrl+Enter 也能直接导出。</p>
     </li>
   </ol>
   <ul class="guide-tips">
@@ -1108,6 +1108,8 @@
 <script src="assets/brands-inline.js" defer></script>
 <script src="pay-config.js" defer></script>
 <script src="assets/vendor/mp4-muxer.js" defer></script>
+<script src="assets/vendor/libheif-bundle.js" defer></script>
+<script src="assets/vendor/h264-mp4-encoder.web.js" defer></script>
 <script src="panel-ux.js" defer></script>
 <script src="app.js" defer></script>
 <script src="assets/vendor/gsap.min.js" defer></script>

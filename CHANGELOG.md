@@ -2,6 +2,27 @@
 
 本项目的版本记录。二进制发布见 [GitHub Releases](https://github.com/zhoumengyang17/Backframe/releases)。
 
+## v1.0.0.2 — 2026-12-23
+
+修复 README「已知限制」中的前三项限制，补齐 HEIC/HEIF 本地解码、视频导出的 H.264 兼容性与单机抠图的透明动图 / 透明视频支持。
+
+### 新增
+
+- **HEIC / HEIF 本机直接解码**：内置 `libheif-js`（内嵌 WASM，约 2 MB），不再需要先导出 JPG；放入 `.heic` / `.heif` 自动在本机解码为可编辑图像。同时按文件头魔数嗅探图片容器，扩展名被改为 `.heic` 的 WebP / JPEG / PNG 等文件会按真实格式走浏览器原生解码。
+- **视频导出编码兼容增强**：优先使用 WebCodecs 导出 H.264 + AAC 标准 MP4；浏览器不支持时依次回退 MediaRecorder H.264 MP4、内置软件 H.264 编码器（`h264-mp4-encoder` / minih264 + `mp4-muxer`，输出 Baseline H.264 + AAC MP4）、WebCodecs 非 AVC、MediaRecorder 通用模式。H.264 缩放尝试范围扩展到 25%，软件编码模式最长边上限 1920。
+- **单机抠图支持透明动图与透明视频**：
+  - 透明 PNG 静态照片继续可用；
+  - 新增透明 GIF（255 色 + 透明索引、disposal=2，避免残影），支持从动图或视频生成；
+  - 新增透明 WebM 视频（VP8 alpha + Opus 原声），保留视频原声；MP4 不支持透明通道，因此抠图视频输出 WebM。
+  - 选用单机抠图时不再强制禁用动图 / 视频；放入视频默认进入视频导出模式，静态照片时仍只提供 PNG 照片导出。
+- **界面与文档同步**：文件选择器、拖拽提示、使用说明与导出提示补充 HEIC / HEIF、透明 GIF、透明 WebM 与软件 H.264 文案；新增 `videoHint` 提示同步。
+
+### 兼容性说明
+
+- 透明 WebM（VP8 alpha）在最新版 Chrome / Edge / Firefox 中可正常显示透明；部分播放器或剪辑软件不支持 alpha，会显示为黑色背景。
+- 软件 H.264 编码速度慢于 WebCodecs，仅在硬件 / 浏览器 H.264 不可用时作为兜底；推荐使用最新版 Edge / Chrome。
+- HEIC 多图 / 多帧文件只取主图解码，不支持 Live Photo 多帧。
+
 ## v1.0.0.1 — 2026-12-21
 
 仓库审查与发布标准化修订；**应用功能与 `v1.0.0` 完全相同**（`Backframe.exe` / `Backframe.html` 校验值不变）。

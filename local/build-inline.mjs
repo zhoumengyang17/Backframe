@@ -25,6 +25,8 @@ const JS = [
   ['assets/brands-inline.js', 'assets/brands-inline.js'],
   ['pay-config.js', 'pay-config.js'],
   ['assets/vendor/mp4-muxer.js', 'assets/vendor/mp4-muxer.js'],
+  ['assets/vendor/libheif-bundle.js', 'assets/vendor/libheif-bundle.js'],
+  ['assets/vendor/h264-mp4-encoder.web.js', 'assets/vendor/h264-mp4-encoder.web.js'],
   ['panel-ux.js', 'panel-ux.js'],
   ['app.js', 'app.js'],
   ['assets/vendor/gsap.min.js', 'assets/vendor/gsap.min.js'],
