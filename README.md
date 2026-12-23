@@ -21,23 +21,23 @@
 
 | 文件 | 平台 | 说明 |
 |---|---|---|
-| **[Backframe-1.0.0.2-windows-x64.zip](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.2/Backframe-1.0.0.2-windows-x64.zip)** | Windows 10 / 11 x64 | 便携包：解压到任意目录，双击 `Backframe.exe` 即可 |
-| **[Backframe.exe](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.2/Backframe.exe)** | Windows 10 / 11 x64 | 单文件可执行程序，约 34 MB；页面已内嵌，运行时调用系统 Edge 打开本地页面 |
-| **[Backframe.html](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.2/Backframe.html)** | 现代浏览器 | 单文件离线网页版，约 34 MB；下载后用浏览器直接打开即可（推荐 Edge / Chrome） |
+| **[Backframe-1.0.0.3-windows-x64.zip](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.3/Backframe-1.0.0.3-windows-x64.zip)** | Windows 10 / 11 x64 | 便携包：解压到任意目录，双击 `Backframe.exe` 即可 |
+| **[Backframe.exe](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.3/Backframe.exe)** | Windows 10 / 11 x64 | 单文件可执行程序，约 34 MB；页面已内嵌，运行时调用系统 Edge 打开本地页面 |
+| **[Backframe.html](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.3/Backframe.html)** | 现代浏览器 | 单文件离线网页版，约 34 MB；下载后用浏览器直接打开即可（推荐 Edge / Chrome） |
 
 - Windows 便携包内含 `Backframe.exe`、`Backframe.html`、`Backframe.ico`、`说明.txt`、`LICENSE` 与第三方说明，不需要安装、不需要联网。
 - 也可以直接在本仓库下载源码，打开 `local/index.html`（需与 `local/` 目录一起），或按[从源码构建](#从源码构建)自行打包。
-- 当前版本：`v1.0.0.2`（2026-12-23：HEIC / HEIF 本机直解、软件 H.264 兜底、单机抠图透明 GIF / 透明 WebM）。
+- 当前版本：`v1.0.0.3`（2026-12-23：多帧 HEIC 转 GIF、Live Photo 支持、单机抠图纯色底 MP4、软件 H.264 解除 1920 限制并提速）。
 
 ### 校验（SHA-256）
 
 ```text
-185a52bc20a2e4f9d5b25d24ee82ad52bcf084403d9bac405ff20436e4d1cc78  Backframe-1.0.0.2-windows-x64.zip
-b9e6e1896347cb229e1d1dffdb8c61b6db97246ab359d03e93e93dbcffa99a3e  Backframe.exe
-33d3619d29d953de994daff2d89635874181962b55c1280ea03d444b992a071d  Backframe.html
+2055dabc9ee44bfee35af1ede40e54b2de6b54c63c44b9447f070b634a28e5f4  Backframe-1.0.0.3-windows-x64.zip
+c70d4f06584cbe933d08fcbe4dfcbec3c9f4c73700efdc925fc97545a0bed822  Backframe.exe
+5a9b04e47488985fe1073a34536ce258b9575c0562d4b5235cafcc8210e9ad9e  Backframe.html
 ```
 
-发布页同时提供 [`SHA256SUMS.txt`](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.2/SHA256SUMS.txt)，下载后可用 `sha256sum -c SHA256SUMS.txt` 一键校验。
+发布页同时提供 [`SHA256SUMS.txt`](https://github.com/zhoumengyang17/Backframe/releases/download/v1.0.0.3/SHA256SUMS.txt)，下载后可用 `sha256sum -c SHA256SUMS.txt` 一键校验。
 
 ## Backframe 是什么
 
@@ -49,7 +49,7 @@ Backframe 是一款**把照片 / 视频「放回」相机或手机屏幕里**的
 
 - **167 台设备库**：128 台相机 + 39 台手机，按厂商与类别分组；支持搜索（含中文品牌别名与简写，如 `佳能r6`、`a7m4`、`富士`）、厂商 / 类别筛选、按 EXIF 自动匹配机型、随机一台；默认机型为 **Ricoh GR IV**。
 - **排版模板**：竖构图 9 种 / 横构图 8 种。
-  - 经典：分栏原版、分栏旋转（竖屏）、模糊全屏、单机抠图（透明底 PNG / 透明 GIF / 透明 WebM）、拍立得 Mini、拍立得 Wide；
+  - 经典：分栏原版、分栏旋转（竖屏）、模糊全屏、单机抠图（透明底 PNG / 透明 GIF / 透明 WebM / 纯色底 MP4）、拍立得 Mini、拍立得 Wide；
   - 机型卡片（借鉴 Qing-Frame-Shadow，固定画幅）：上下拼、左机右文、左右拼；左机右文 / 左右拼可选 5 行机型文案（品牌、型号、镜头、参数、日期）。
 - **画面调节**：相机背景（虚化照片 / 米白 / 沙色 / 陶土 / 鼠尾草 / 暖灰 / 雾蓝 / 自定义取色与吸管）、画幅比例与自定义比例、裁切位置与缩放、暗角、玻璃反光、胶片颗粒、设备大小与位置。
 - **文字 / EXIF / 水印**：
@@ -60,10 +60,10 @@ Backframe 是一款**把照片 / 视频「放回」相机或手机屏幕里**的
 - **一次放入，三种成片**：
   - **照片**：JPEG（可设画质、自动写回 EXIF 并移除 GPS）或 PNG 无损；
   - **动图**：GIF（宽度、帧率、时长可设，单张最多 240 帧）；
-  - **视频**：MP4 / WebM，逐帧合成并保留原声；可拖滑块选取任意片段，**本地版不限制视频时长**（没有 10 秒限制）。优先 WebCodecs 导出 H.264 + AAC MP4；环境不支持时自动回退 MediaRecorder H.264、内置软件 H.264（Baseline MP4）、WebCodecs 非 AVC 或 MediaRecorder 通用兜底。
-  - **单机抠图**：支持透明底 PNG 静态照片、透明 GIF 动图与透明 WebM 视频（VP8 alpha + Opus 原声）；选用该模板不再禁用动图 / 视频，静态照片仍固定导出透明 PNG，MP4 不支持透明通道。
+  - **视频**：MP4 / WebM，逐帧合成并保留原声；可拖滑块选取任意片段，**本地版不限制视频时长**（没有 10 秒限制）。优先 WebCodecs 导出 H.264 + AAC MP4；环境不支持时自动回退 MediaRecorder H.264、内置软件 H.264（Baseline MP4，不限制最长边 1920）、WebCodecs 非 AVC 或 MediaRecorder 通用兜底。
+  - **单机抠图**：支持透明底 PNG 静态照片、透明 GIF 动图与透明 WebM 视频（VP8 alpha + Opus 原声）；导出视频还可选「纯黑底 / 纯白底 / 绿幕底」，改用标准 H.264 + AAC 的 MP4（兼容性最好）；选用该模板不再禁用动图 / 视频，静态照片仍固定导出透明 PNG，MP4 不支持透明通道。
 - **界面**：深色 / 浅色 / 跟随设备三段主题切换；左侧编辑栏分区导航（照片 / 设备 / 竖屏 / 画面 / 文字 / 标识 / 导出），点击直达并自动高亮；适配桌面与手机窄屏。
-- **导入格式**：图片 JPG / PNG / WebP / AVIF / HEIC / HEIF / GIF，视频 MP4 / MOV / WebM。HEIC / HEIF 通过内置 libheif-js 在本机直接解码，无需先导出 JPG；文件扩展名被改错时也会按文件头魔数识别真实容器。
+- **导入格式**：图片 JPG / PNG / WebP / AVIF / HEIC / HEIF / GIF，视频 MP4 / MOV / WebM / Live Photo `.livp`。HEIC / HEIF 通过内置 libheif-js 在本机直接解码，无需先导出 JPG；多帧 HEIC 在本机解码为 GIF 动图（最多 240 帧）；Live Photo 支持 `.livp` 包与同名 `.heic` + `.mov` / `.mp4` 配对，按动态视频加载；文件扩展名被改错时也会按文件头魔数识别真实容器。
 - **完全离线**：单文件离线网页 `Backframe.html` 不引用任何外部脚本、字体或图片；程序不联网、无统计埋点、无账号。
 
 ## 界面截图
@@ -151,15 +151,15 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 
 ## 已知限制
 
-- **HEIC 多图 / 多帧**：HEIC / HEIF 主图可在本机直接解码；多图 / 多帧文件只取主图，Live Photo 不支持多帧。
-- **透明视频播放**：单机抠图导出的透明 WebM 使用 VP8 alpha，在最新版 Chrome / Edge / Firefox 中可正常显示透明；部分播放器 / 剪辑软件不支持 alpha，会把透明区域显示为黑色。MP4 不支持透明通道。
-- **软件 H.264 兜底**：没有可用 WebCodecs / MediaRecorder H.264 的环境会回退到内置软件 H.264 编码（Baseline，最长边上限 1920，速度较慢）；不同浏览器导出速度与格式支持会有差异，推荐最新版 Edge / Chrome。
+- **HEIC 多图 / 多帧与 Live Photo**：多帧 HEIC 会在本机把主图与后续帧解码为 GIF 动图（单张最多 240 帧，超出只取前 240 帧），可直接导出 GIF；Live Photo 支持 `.livp` 包以及同名 `.heic` + `.mov` / `.mp4` 多选配对，会按动态视频加载，可拖选片段导出 MP4 或 GIF。静态照片导出仍只取主图；不支持把多帧 HEIC 直接导出为多张独立静态图片。
+- **透明视频播放**：单机抠图导出的透明 WebM 使用 VP8 alpha，在最新版 Chrome / Edge / Firefox 中可正常显示透明；部分播放器 / 剪辑软件不支持 alpha，会把透明区域显示为黑色。MP4 不支持透明通道，需要 MP4 时可选纯黑 / 纯白 / 绿幕底 + 标准 H.264 视频。
+- **软件 H.264 兜底**：没有可用 WebCodecs / MediaRecorder H.264 的环境会回退到内置软件 H.264 编码（Baseline，不再限制最长边 1920，按实际输出尺寸编码）；速度仍慢于 WebCodecs，画质与码率也更保守，推荐最新版 Edge / Chrome。
 - **未签名 EXE**：没有购买代码签名证书，SmartScreen 可能提示；请核对本页 SHA-256 并从本仓库 Releases 下载。
 - **品牌素材**：内置相机 / 手机产品图与品牌 Logo 仅用于个人非商业创作与展示，相关权利归各品牌所有；详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 更新日志
 
-见 [CHANGELOG.md](CHANGELOG.md)。`v1.0.0.2`（2026-12-23）支持 HEIC / HEIF 本机直解、视频软件 H.264 兜底与单机抠图透明 GIF / 透明 WebM。`v1.0.0.1`（2026-12-21）补齐 CI、测试、社区健康文件、GitHub Pages 项目主页与文档一致性检查，应用代码与 `v1.0.0` 完全相同。首个公开版本 `v1.0.0`（2026-12-20）合并了线上版新功能、青影（Qing-Frame-Shadow）可借鉴的机型卡片与胶片颗粒等设计，并完成了一轮全站 bug / 交互 / UI / 无障碍全面审查修复。
+见 [CHANGELOG.md](CHANGELOG.md)。`v1.0.0.3`（2026-12-23）支持多帧 HEIC 转 GIF、Live Photo（`.livp` / 同名配对）、单机抠图纯色底 MP4，软件 H.264 解除 1920 限制并提速。`v1.0.0.2`（2026-12-23）支持 HEIC / HEIF 本机直解、视频软件 H.264 兜底与单机抠图透明 GIF / 透明 WebM。`v1.0.0.1`（2026-12-21）补齐 CI、测试、社区健康文件、GitHub Pages 项目主页与文档一致性检查，应用代码与 `v1.0.0` 完全相同。首个公开版本 `v1.0.0`（2026-12-20）合并了线上版新功能、青影（Qing-Frame-Shadow）可借鉴的机型卡片与胶片颗粒等设计，并完成了一轮全站 bug / 交互 / UI / 无障碍全面审查修复。
 
 ## 许可与致谢
 
@@ -173,4 +173,4 @@ powershell -ExecutionPolicy Bypass -File .\local\build.ps1
 
 ## English
 
-**Backframe** is a local, offline photo & video composer that places your shot back inside the screen of a camera or phone. Pick one of 167 devices (128 cameras + 39 phones), drop in a photo or video, add text, EXIF metadata, watermarks/frames and brand badges, then export JPEG/PNG photos, GIFs or MP4/WebM videos — everything runs locally in the browser with no uploads or telemetry. HEIC/HEIF images decode locally via the bundled libheif-js; single-device cutout mode exports transparent PNG, GIF and VP8-alpha WebM. Download the portable Windows package, the single `Backframe.exe`, or the standalone `Backframe.html` from [Releases](https://github.com/zhoumengyang17/Backframe/releases/latest). Source code is under `local/`; build with `powershell -ExecutionPolicy Bypass -File .\local\build.ps1` on Windows with Node.js 18+. Licensed under PolyForm Noncommercial 1.0.0; third-party brand assets and bundled components remain the property of their respective owners.
+**Backframe** is a local, offline photo & video composer that places your shot back inside the screen of a camera or phone. Pick one of 167 devices (128 cameras + 39 phones), drop in a photo or video, add text, EXIF metadata, watermarks/frames and brand badges, then export JPEG/PNG photos, GIFs or MP4/WebM videos — everything runs locally in the browser with no uploads or telemetry. HEIC/HEIF images decode locally via the bundled libheif-js; multi-frame HEIC files convert to GIF, Live Photo (`.livp` or `.heic` + `.mov` pair) loads as a video, and single-device cutout mode exports transparent PNG, GIF, VP8-alpha WebM, or solid-background H.264 MP4. Software H.264 fallback has no 1920px side limit. Download the portable Windows package, the single `Backframe.exe`, or the standalone `Backframe.html` from [Releases](https://github.com/zhoumengyang17/Backframe/releases/latest). Source code is under `local/`; build with `powershell -ExecutionPolicy Bypass -File .\local\build.ps1` on Windows with Node.js 18+. Licensed under PolyForm Noncommercial 1.0.0; third-party brand assets and bundled components remain the property of their respective owners.

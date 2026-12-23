@@ -176,12 +176,12 @@
       <p class="section-desc">放入照片或视频；选好画幅、裁切范围，或截取片段。</p>
 
       <label class="dropzone" id="dropzone" for="fileInput" role="button" tabindex="0">
-        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,image/*,video/mp4,video/quicktime,video/webm" hidden>
+        <input id="fileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif,.heic,.heif,image/*,video/mp4,video/quicktime,video/webm,.livp,.mov" hidden>
         <span class="dz-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
         </span>
         <span class="dz-title">拖入照片或视频，或点击选择</span>
-        <span class="dz-sub">图片、Live 静态图、动图、视频都可以（JPG · PNG · WebP · AVIF · HEIC / HEIF · GIF · MP4 · MOV · WebM）</span>
+        <span class="dz-sub">图片、Live 静态图、动图、视频都可以（JPG · PNG · WebP · AVIF · HEIC / HEIF · GIF · MP4 · MOV · WebM · Live Photo .livp）</span>
       </label>
 
       <div class="file-chip" id="fileChip" hidden>
@@ -891,6 +891,18 @@
               <option value="1440">1440 px</option>
               <option value="1080">1080 px</option>
               <option value="720">720 px</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
+          </div>
+        </div>
+        <div class="field" id="cutoutVideoBgField" hidden>
+          <label class="field-label" for="cutoutVideoBg">抠图视频底色</label>
+          <div class="select-wrap">
+            <select id="cutoutVideoBg">
+              <option value="transparent" selected>透明 WebM（透明通道）</option>
+              <option value="black">MP4 · 纯黑底</option>
+              <option value="white">MP4 · 纯白底</option>
+              <option value="green">MP4 · 绿幕底</option>
             </select>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 9 5 5 5-5"/></svg>
           </div>

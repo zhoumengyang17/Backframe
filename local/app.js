@@ -1761,6 +1761,8 @@
     format: "jpeg",
     cutoutForcedPng: false,
     formatBeforeCutout: null,
+    cutoutVideoBg: "transparent",
+    videoBgFill: "",
     quality: 98,
     size: "original",
     ratio: "auto",
@@ -2707,8 +2709,15 @@
   }
 
   async function renderVideoBlob() {
-    if (effectiveLayout() === "cutout") return renderVideoBlobTransparent();
-    let lastError = null;
+    const cutoutMode = effectiveLayout() === "cutout";
+    const cutoutBgKey = state.cutoutVideoBg || "transparent";
+    if (cutoutMode && cutoutBgKey === "transparent") return renderVideoBlobTransparent();
+    const previousFill = state.videoBgFill || "";
+    if (cutoutMode) {
+      state.videoBgFill = (CUTOUT_VIDEO_BG[cutoutBgKey] && CUTOUT_VIDEO_BG[cutoutBgKey].color) || "#000000";
+    }
+    try {
+      let lastError = null;
     const tryStep = async (label, fn) => {
       try {
         const result = await fn();
@@ -2765,6 +2774,9 @@
       }
     }
     throw lastError || new Error("当前设备无法完成视频导出");
+    } finally {
+      state.videoBgFill = previousFill;
+    }
   }
 
   async function pickVideoEncoding(width, height, fps, onlyAvc) {
@@ -3368,13 +3380,6 @@
     const out = computeOutput();
     let w = Math.max(2, Math.round(out.w));
     let h = Math.max(2, Math.round(out.h));
-    // 软件编码较慢：兜底时把最长边限制在 1920，保证可用性
-    const maxEdge = 1920;
-    if (Math.max(w, h) > maxEdge) {
-      const f = maxEdge / Math.max(w, h);
-      w = Math.max(2, Math.floor((w * f) / 2) * 2);
-      h = Math.max(2, Math.floor((h * f) / 2) * 2);
-    }
     if (w % 2) w -= 1;
     if (h % 2) h -= 1;
     const duration = Math.max(0.2, (Number(state.videoEnd) || 0) - (Number(state.videoStart) || 0));
@@ -3431,7 +3436,7 @@
       encoder.width = w;
       encoder.height = h;
       encoder.frameRate = fps;
-      encoder.speed = 8;
+      encoder.speed = 10;
       encoder.quantizationParameter = 26;
       encoder.groupOfPictures = Math.max(1, Math.round(fps * 2));
       encoder.kbps = 0;
@@ -4439,6 +4444,80 @@
   const IMAGE_CONTAINER_MIME = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", bmp: "image/bmp", avif: "image/avif", heif: "image/heic" };
 
   let heifModulePromise = null;
+  async function decodeHeifImageToCanvas(image, maxSide) {
+    const width = image.get_width();
+    const height = image.get_height();
+    if (!width || !height) throw new Error("HEIC 图像尺寸无效");
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+    const outW = Math.max(1, Math.round(width * scale));
+    const outH = Math.max(1, Math.round(height * scale));
+    // libheif 的 display() 总是按原始尺寸输出 RGBA；先按原尺寸接收，再缩到目标画布
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = width;
+    srcCanvas.height = height;
+    const srcCtx = srcCanvas.getContext("2d");
+    if (!srcCtx) throw new Error("无法创建画布");
+    const imageData = srcCtx.createImageData(width, height);
+    await new Promise((resolve, reject) => {
+      image.display(imageData, (displayData) => {
+        if (!displayData) { reject(new Error("HEIC 解码失败")); return; }
+        resolve();
+      });
+    });
+    srcCtx.putImageData(imageData, 0, 0);
+    let canvas = srcCanvas;
+    if (scale < 1) {
+      canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const dstCtx = canvas.getContext("2d");
+      if (!dstCtx) throw new Error("无法创建画布");
+      dstCtx.imageSmoothingEnabled = true;
+      dstCtx.imageSmoothingQuality = "high";
+      dstCtx.drawImage(srcCanvas, 0, 0, outW, outH);
+    }
+    return { canvas, width: outW, height: outH, naturalWidth: width, naturalHeight: height };
+  }
+
+  // 多帧 HEIC（连拍 / 序列）转成内存 GIF 动图源，复用现有 GIF 导出与重采样流程
+  function encodeHeicFramesToGif(canvases, fps = 10) {
+    if (!canvases || !canvases.length) return null;
+    const W = canvases[0].width;
+    const H = canvases[0].height;
+    const readRgba = (canvas) => {
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const x = c.getContext("2d", { willReadFrequently: true });
+      x.clearRect(0, 0, W, H);
+      x.drawImage(canvas, 0, 0, W, H);
+      return x.getImageData(0, 0, W, H).data;
+    };
+    const first = readRgba(canvases[0]);
+    let hasAlpha = false;
+    const stride = Math.max(1, Math.ceil((W * H) / 6000));
+    const sampleRows = [];
+    for (let i = 0; i < canvases.length; i += 1) {
+      const rgba = i === 0 ? first : readRgba(canvases[i]);
+      for (let p = 0; p < W * H; p += stride) {
+        const j = p * 4;
+        if (rgba[j + 3] < 250) hasAlpha = true;
+        sampleRows.push(rgba[j], rgba[j + 1], rgba[j + 2], rgba[j + 3]);
+      }
+    }
+    const maxColors = hasAlpha ? 255 : 256;
+    const p = buildGifPalette(new Uint8ClampedArray(sampleRows), maxColors, hasAlpha);
+    const map = makeGifMapper(p.palette, p.size);
+    const delay = Math.max(2, Math.round(100 / Math.max(2, fps)));
+    const chunks = [new Uint8Array(gifHeader(W, H, p.palette))];
+    for (let i = 0; i < canvases.length; i += 1) {
+      const rgba = i === 0 ? first : readRgba(canvases[i]);
+      chunks.push(new Uint8Array(gifFrame(W, H, indexPixels(rgba, map, hasAlpha), delay, hasAlpha)));
+    }
+    chunks.push(new Uint8Array([0x3b]));
+    return new Blob(chunks, { type: "image/gif" });
+  }
+
   async function decodeHeifFile(file) {
     const factory = window.libheif;
     if (typeof factory !== "function") throw new Error("HEIC 解码组件未加载");
@@ -4453,46 +4532,36 @@
       images.forEach((im) => { try { if (im && typeof im.free === "function") im.free(); } catch (e) {} });
     };
     try {
-      const width = image.get_width();
-      const height = image.get_height();
-      if (!width || !height) throw new Error("HEIC 图像尺寸无效");
-      const MAX_SIDE = 12000;
-      const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
-      const outW = Math.max(1, Math.round(width * scale));
-      const outH = Math.max(1, Math.round(height * scale));
-      // libheif 的 display() 总是按原始尺寸输出 RGBA；先按原尺寸接收，再缩到目标画布
-      const srcCanvas = document.createElement("canvas");
-      srcCanvas.width = width;
-      srcCanvas.height = height;
-      const srcCtx = srcCanvas.getContext("2d");
-      if (!srcCtx) throw new Error("无法创建画布");
-      const imageData = srcCtx.createImageData(width, height);
-      await new Promise((resolve, reject) => {
-        image.display(imageData, (displayData) => {
-          if (!displayData) { reject(new Error("HEIC 解码失败")); return; }
-          resolve();
-        });
-      });
-      srcCtx.putImageData(imageData, 0, 0);
-      let canvas = srcCanvas;
-      if (scale < 1) {
-        canvas = document.createElement("canvas");
-        canvas.width = outW;
-        canvas.height = outH;
-        const dstCtx = canvas.getContext("2d");
-        if (!dstCtx) throw new Error("无法创建画布");
-        dstCtx.imageSmoothingEnabled = true;
-        dstCtx.imageSmoothingQuality = "high";
-        dstCtx.drawImage(srcCanvas, 0, 0, outW, outH);
-      }
+      const primary = await decodeHeifImageToCanvas(image, 12000);
       const blob = await new Promise((resolve) => {
-        try { canvas.toBlob((b) => resolve(b || null), "image/jpeg", 0.95); } catch (e) { resolve(null); }
+        try { primary.canvas.toBlob((b) => resolve(b || null), "image/jpeg", 0.95); } catch (e) { resolve(null); }
       });
       if (!blob) throw new Error("HEIC 转换失败");
       const url = URL.createObjectURL(blob);
       try {
         const img = await loadImage(url);
-        return { img, url, width: outW, height: outH };
+        let gifFile = null;
+        let frameCount = 1;
+        const others = images.filter((im) => im !== image).slice(0, 239);
+        if (others.length > 0) {
+          try {
+            const ordered = [image, ...others];
+            const gifCanvases = [];
+            for (const im of ordered) {
+              const frame = await decodeHeifImageToCanvas(im, 1280);
+              gifCanvases.push(frame.canvas);
+            }
+            const gifBlob = encodeHeicFramesToGif(gifCanvases, 10);
+            if (gifBlob) {
+              const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
+              gifFile = new File([gifBlob], baseName + ".gif", { type: "image/gif" });
+              frameCount = gifCanvases.length;
+            }
+          } catch (e) {
+            if (window.console && console.warn) console.warn("multi-frame HEIC fallback to primary only:", e);
+          }
+        }
+        return { img, url, width: primary.width, height: primary.height, gifFile, frameCount };
       } catch (e) {
         URL.revokeObjectURL(url);
         throw e;
@@ -4550,9 +4619,121 @@
     });
   }
 
+  function isLivpFile(file) {
+    return !!file && (/\.livp$/i.test(file.name || "") || /livp/i.test(file.type || ""));
+  }
+
+  // Live Photo 包（.livp）本质是 ZIP，内含 HEIC 静帧 + MOV 动态帧；用浏览器内置 DecompressionStream 本地解包
+  async function extractLivp(file) {
+    if (typeof DecompressionStream === "undefined") throw new Error("当前浏览器不支持解压 Live Photo 包");
+    const buffer = await file.arrayBuffer();
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    const decoder = new TextDecoder();
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i -= 1) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("不是有效的 Live Photo 包");
+    const count = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const result = { mov: null, heic: null };
+    for (let i = 0; i < count; i += 1) {
+      if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) break;
+      const method = view.getUint16(offset + 10, true);
+      const compSize = view.getUint32(offset + 20, true);
+      const nameLen = view.getUint16(offset + 28, true);
+      const extraLen = view.getUint16(offset + 30, true);
+      const commentLen = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLen));
+      offset += 46 + nameLen + extraLen + commentLen;
+      if (!name || name.endsWith("/")) continue;
+      const lower = name.toLowerCase();
+      if (!/\.(mov|mp4|heic|heif)$/.test(lower)) continue;
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      if (dataStart + compSize > bytes.length) continue;
+      const compressed = bytes.subarray(dataStart, dataStart + compSize);
+      let data = null;
+      try {
+        if (method === 0) data = compressed;
+        else if (method === 8 && typeof DecompressionStream !== "undefined") {
+          const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+          data = new Uint8Array(await new Response(stream).arrayBuffer());
+        }
+      } catch (e) { data = null; }
+      if (!data) continue;
+      const baseName = name.split("/").pop();
+      if (/\.(mov|mp4)$/.test(lower)) {
+        if (!result.mov) result.mov = new File([data], baseName, { type: lower.endsWith(".mp4") ? "video/mp4" : "video/quicktime" });
+      } else if (!result.heic) {
+        result.heic = new File([data], baseName, { type: "image/heic" });
+      }
+    }
+    return result;
+  }
+
+  function livePhotoBase(name) {
+    return String(name || "")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_\-\s]*(photo|live|edited|motion)$/i, "")
+      .toLowerCase();
+  }
+
+  function pickLivePair(files) {
+    const list = Array.from(files || []).filter(Boolean);
+    if (list.length < 2) return null;
+    const heic = list.find((f) => /\.(heic|heif)$/i.test(f.name || ""));
+    const mov = list.find((f) => /\.(mov|mp4)$/i.test(f.name || ""));
+    if (!heic || !mov) return null;
+    if (livePhotoBase(heic.name) !== livePhotoBase(mov.name)) return null;
+    return { heic, mov };
+  }
+
+  async function loadLivePair(pair) {
+    try {
+      await useVideo(pair.mov);
+      showToast("Live Photo 已按动态视频加载（" + pair.mov.name + "）· 可拖选片段，也可切到 GIF");
+    } catch (e) {
+      showFileError("Live Photo 的 MOV 无法读取，已尝试加载 HEIC 静态图。");
+      await loadFile(pair.heic);
+    }
+  }
+
+  async function loadFiles(files) {
+    const list = Array.from(files || []).filter(Boolean);
+    if (!list.length) return;
+    const livp = list.find((f) => isLivpFile(f));
+    if (livp) { await loadFile(livp); return; }
+    const pair = pickLivePair(list);
+    if (pair) { await loadLivePair(pair); return; }
+    await loadFile(list[0]);
+  }
+
   async function loadFile(file) {
     els.fieldError.hidden = true;
     if (!file) return;
+    if (isLivpFile(file)) {
+      showToast("正在读取 Live Photo 包…");
+      try {
+        const pair = await extractLivp(file);
+        if (pair.mov) {
+          await useVideo(pair.mov);
+          showToast("Live Photo 已按动态视频加载（" + pair.mov.name + "）· 可拖选片段导出 MP4 / GIF");
+        } else if (pair.heic) {
+          await loadFile(pair.heic);
+          showToast("Live Photo 包中只找到 HEIC 静帧，已按静态图加载。");
+        } else {
+          throw new Error("empty livp");
+        }
+      } catch (err) {
+        showFileError("无法读取 Live Photo 包。请确认 .livp 文件完整，或分别放入同名 HEIC 与 MOV。");
+      }
+      return;
+    }
 
     const head = await readFileHead(file, 128);
     const container = sniffImageContainer(head);
@@ -4572,7 +4753,13 @@
           isDemo: false,
           objectUrl: decoded.url
         });
-        showToast("HEIC / HEIF 已在本机解码 · " + numberFmt.format(decoded.width) + " × " + numberFmt.format(decoded.height));
+        if (decoded.gifFile) {
+          state.gifFile = decoded.gifFile;
+          updateExportMeta();
+          showToast("多帧 HEIC 已在本机解码 · " + decoded.frameCount + " 帧 · 主图 " + numberFmt.format(decoded.width) + " × " + numberFmt.format(decoded.height) + " · 可导出 GIF 动图");
+        } else {
+          showToast("HEIC / HEIF 已在本机解码 · " + numberFmt.format(decoded.width) + " × " + numberFmt.format(decoded.height));
+        }
       } catch (err) {
         showFileError("HEIC / HEIF 解析失败。请确认文件未损坏，或换一张原图再试。");
       }
@@ -6235,6 +6422,13 @@
   }
 
   // 单机抠图：只画一台设备（含屏幕画面），背景透明；静态导出透明 PNG，动图导出透明 GIF，视频导出透明 WebM
+  const CUTOUT_VIDEO_BG = {
+    transparent: { label: "透明底", color: null },
+    black: { label: "纯黑底", color: "#000000" },
+    white: { label: "纯白底", color: "#ffffff" },
+    green: { label: "绿幕底", color: "#00b140" }
+  };
+
   function drawCutoutComposite(ctx, W, H, s) {
     const img = previewSource();
     if (!img) return;
@@ -6243,6 +6437,11 @@
     const rotate = dev.type !== "phone" && isPortraitPhoto();
 
     ctx.clearRect(0, 0, W, H);
+    // 抠图视频选择纯色底导出 MP4 时，仅在导出阶段填充背景；预览 / PNG / GIF 仍保持透明
+    if (state.videoBgFill) {
+      ctx.fillStyle = state.videoBgFill;
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.filter = "none";
@@ -7642,6 +7841,12 @@
     if (els.gifSpan) els.gifSpan.value = String(state.gifSpan || 0);
     if (els.videoWidth) els.videoWidth.value = String(state.videoWidth || 0);
     const cutoutLayout = effectiveLayout() === "cutout";
+    const cutoutBgKey = state.cutoutVideoBg || "transparent";
+    const cutoutBgMeta = CUTOUT_VIDEO_BG[cutoutBgKey] || CUTOUT_VIDEO_BG.transparent;
+    const cutoutBgField = document.getElementById("cutoutVideoBgField");
+    const cutoutBgSelect = document.getElementById("cutoutVideoBg");
+    if (cutoutBgField) cutoutBgField.hidden = !(cutoutLayout && state.isVideo);
+    if (cutoutBgSelect) cutoutBgSelect.value = CUTOUT_VIDEO_BG[cutoutBgKey] ? cutoutBgKey : "transparent";
     $$("[data-out]").forEach((btn) => {
       const out = btn.dataset.out;
       const supported = outKindAvailable(out);
@@ -7658,16 +7863,18 @@
     const videoHint = document.getElementById("videoHint");
     if (videoHint) {
       videoHint.textContent = cutoutLayout
-        ? "单机抠图透明底视频会输出为 WebM（VP8 透明通道），保留原声；MP4 容器不支持透明背景，因此不使用 MP4。"
+        ? (cutoutBgKey === "transparent"
+          ? "单机抠图透明底视频输出为 WebM（VP8 透明通道），保留原声；若播放器不支持透明通道，可在「抠图视频底色」里改选纯色底导出标准 H.264 MP4。"
+          : "单机抠图已选择「" + cutoutBgMeta.label + "」：将导出为标准 H.264 MP4（保留原声）；MP4 不支持透明通道，如需透明底请把「抠图视频底色」切回「透明 WebM」。")
         : "按所选片段逐帧合成导出（默认整段、不限时长），保留原声；优先使用 H.264 MP4，环境不支持时自动切换兼容模式。";
     }
     if (els.outKindHint) {
       let hint = "";
       if (state.img) {
         if (cutoutLayout) {
-          if (state.isVideo) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片、透明 GIF 动图或透明 WebM 视频。";
-          else if (state.gifFile) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片或透明 GIF 动图；放入视频后可导出透明 WebM。";
-          else hint = "当前为单机抠图（透明底）：照片导出透明 PNG；放入视频或动图后可导出透明 GIF / 透明 WebM 视频。";
+          if (state.isVideo) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片、透明 GIF 动图；视频可选透明 WebM 或纯色底 MP4。";
+          else if (state.gifFile) hint = "当前为单机抠图（透明底）：可导出透明 PNG 照片或透明 GIF 动图；放入视频后可导出透明 WebM / 纯色底 MP4。";
+          else hint = "当前为单机抠图（透明底）：照片导出透明 PNG；放入视频或动图后可导出透明 GIF / 透明 WebM 视频（或纯色底 MP4）。";
         }
         else if (state.isVideo) hint = "当前素材是视频：可导出视频、动图，或当前画面的静态照片。";
         else if (state.gifFile) hint = "当前素材是动图：可导出 GIF 动图或静态照片。";
@@ -7746,10 +7953,13 @@
     const freeLeft = Number(authUser && authUser.free_exports_remaining || 0);
     const freeAvailable = PAID_ENABLED && !IS_PRO && freeLeft > 0;
     const locked = PAID_ENABLED && !IS_PRO && !freeAvailable;
+    const cutoutBgKey = state.cutoutVideoBg || "transparent";
+    const cutoutBgMeta = CUTOUT_VIDEO_BG[cutoutBgKey] || CUTOUT_VIDEO_BG.transparent;
+    const cutoutSolidVideo = isCutout && kind === "video" && cutoutBgKey !== "transparent";
     const kindLabel = kind === "gif"
       ? (isCutout ? "导出透明 GIF" : "导出动图")
       : kind === "video"
-        ? (isCutout ? "导出透明 WebM" : "导出视频 MP4")
+        ? (isCutout ? (cutoutSolidVideo ? "导出 MP4" : "导出透明 WebM") : "导出视频 MP4")
         : (isPng ? "导出 PNG" : "导出 JPEG");
     const actionLabel = freeAvailable ? "免费导出（剩 " + freeLeft + " 次）" : (locked ? "解锁后导出" : kindLabel);
     els.exportLabel.textContent = actionLabel;
@@ -7769,7 +7979,7 @@
         ? ((LAYOUT_META[layoutNowMeta] || LAYOUT_META.stack).label + " " + (cardMeta >= 1 ? "4:3" : "4:5"))
         : (isCutout ? "透明底" : (state.ratio === "auto" ? "原图比例" : state.ratio));
     els.bottomBadge.textContent = kind === "video"
-      ? (isCutout ? "透明视频成片" : "视频成片")
+      ? (isCutout ? (cutoutSolidVideo ? "视频成片" : "透明视频成片") : "视频成片")
       : kind === "gif"
         ? (isCutout ? "透明动图成片" : "动图成片")
         : "画面 " + ratioText;
@@ -7798,7 +8008,9 @@
     }
     if (kind === "video") {
       els.qualityNote.textContent = isCutout
-        ? "单机抠图会录制为透明底 WebM 视频（VP8 透明通道，保留原声，不限时长）；MP4 不支持透明背景，因此单机抠图不使用 MP4。"
+        ? (cutoutSolidVideo
+          ? "单机抠图已选择「" + cutoutBgMeta.label + "」：导出标准 H.264 MP4（保留原声，不限时长）；MP4 不支持透明通道，如需透明底请把「抠图视频底色」切回「透明 WebM」。"
+          : "单机抠图会录制为透明底 WebM 视频（VP8 透明通道，保留原声，不限时长）；若播放器不支持透明通道，可在「抠图视频底色」里改选纯色底导出标准 H.264 MP4。")
         : "视频按所选片段逐帧合成导出（时长不限，默认整段），保留原声；优先使用 H.264 MP4，若浏览器不支持则自动尝试兼容 H.264 软件编码或 MediaRecorder 兜底。";
       els.qualityNote.style.color = "";
       return;
@@ -9351,7 +9563,41 @@
           throw new Error("当前浏览器不支持读取动图帧，请改用视频或换一台设备。");
         }
         const buffer = await file.arrayBuffer();
-        const decoder = new window.ImageDecoder({ data: buffer, type: file.type || "image/gif", preferAnimation: true });
+        const openDecoder = () => new window.ImageDecoder({ data: new Uint8Array(buffer.slice(0)), type: file.type || "image/gif", preferAnimation: true });
+        // 先扫一遍所有帧采样颜色，生成跨帧共享调色板，避免后续帧颜色被第一帧调色板带偏
+        const sampleDec = openDecoder();
+        if (sampleDec.tracks && sampleDec.tracks.ready) await sampleDec.tracks.ready;
+        const sampleTrack = sampleDec.tracks.selectedTrack;
+        const sampleCount = Math.max(1, sampleTrack ? sampleTrack.frameCount : 1);
+        const paletteStride = Math.max(1, Math.ceil((W * H) / 4000));
+        const paletteSamples = [];
+        for (let i = 0; i < sampleCount; i++) {
+          if (state.cancelExport) throw exportCancelledError();
+          const result = await sampleDec.decode({ frameIndex: i });
+          const image = result.image;
+          const sw = image.displayWidth || image.codedWidth || W;
+          const sh = image.displayHeight || image.codedHeight || H;
+          const sc = document.createElement("canvas");
+          sc.width = sw;
+          sc.height = sh;
+          const sctx = sc.getContext("2d", { willReadFrequently: true });
+          sctx.drawImage(image, 0, 0, sw, sh);
+          if (typeof image.close === "function") image.close();
+          const sd = sctx.getImageData(0, 0, sw, sh).data;
+          for (let p = 0; p < sw * sh; p += paletteStride) {
+            const j = p * 4;
+            if (transparent && sd[j + 3] < 128) continue;
+            paletteSamples.push(sd[j], sd[j + 1], sd[j + 2], sd[j + 3]);
+          }
+          if (i % 5 === 0) await nextTick();
+        }
+        if (typeof sampleDec.close === "function") sampleDec.close();
+        if (paletteSamples.length) {
+          const p = buildGifPalette(new Uint8ClampedArray(paletteSamples), transparent ? 255 : 256, transparent);
+          palette = p.palette;
+          mapper = makeGifMapper(palette, p.size);
+        }
+        const decoder = openDecoder();
         if (decoder.tracks && decoder.tracks.ready) await decoder.tracks.ready;
         const track = decoder.tracks.selectedTrack;
         const srcCount = Math.max(1, track ? track.frameCount : 1);
@@ -9595,9 +9841,9 @@
 
     bindOverlayInteractions();
     els.fileInput.addEventListener("change", (e) => {
-      const file = e.target.files && e.target.files[0];
-      loadFile(file);
+      const files = e.target.files ? Array.from(e.target.files) : [];
       e.target.value = "";
+      loadFiles(files);
     });
 
     const videoStartEl = $("#videoStart");
@@ -9670,16 +9916,16 @@
       e.preventDefault();
       e.stopPropagation();
       els.dropzone.classList.remove("is-over");
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      loadFile(file);
+      const files = e.dataTransfer && e.dataTransfer.files;
+      loadFiles(files);
     });
 
     window.addEventListener("dragover", (e) => e.preventDefault());
     window.addEventListener("drop", (e) => {
       if (e.target === els.dropzone || els.dropzone.contains(e.target)) return;
       e.preventDefault();
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      loadFile(file);
+      const files = e.dataTransfer && e.dataTransfer.files;
+      loadFiles(files);
     });
 
     document.addEventListener("paste", (e) => {
@@ -10166,6 +10412,8 @@
       state.brandBadge = null;
       state.cutoutForcedPng = false;
       state.formatBeforeCutout = null;
+      state.cutoutVideoBg = "transparent";
+      state.videoBgFill = "";
       state.format = "jpeg";
       state.quality = 98;
       state.size = "original";
@@ -10317,6 +10565,13 @@
     if (els.videoWidth) {
       els.videoWidth.addEventListener("change", () => {
         state.videoWidth = Number(els.videoWidth.value) || 0;
+        updateExportMeta();
+      });
+    }
+    const cutoutVideoBgEl = document.getElementById("cutoutVideoBg");
+    if (cutoutVideoBgEl) {
+      cutoutVideoBgEl.addEventListener("change", () => {
+        state.cutoutVideoBg = CUTOUT_VIDEO_BG[cutoutVideoBgEl.value] ? cutoutVideoBgEl.value : "transparent";
         updateExportMeta();
       });
     }
